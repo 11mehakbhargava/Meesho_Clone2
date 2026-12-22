@@ -8,6 +8,7 @@ import {
   requestDropshipperWithdrawalApi,
   uploadDropshipperAssetApi
 } from '../../services/dropshipperService';
+import { getCommissionPreviewApi } from '../../services/dropshipperPlansService';
 import { 
   RefreshCw, 
   Loader2, 
@@ -83,6 +84,46 @@ export default function DropshipperSettlementTracking({ onNavigate, onBack }) {
   const [isWithdrawing, setIsWithdrawing] = useState(false);
   const [withdrawSuccessData, setWithdrawSuccessData] = useState(null);
   const [withdrawError, setWithdrawError] = useState('');
+  const [commissionPreview, setCommissionPreview] = useState(null);
+  const [isLoadingCommissionPreview, setIsLoadingCommissionPreview] = useState(false);
+
+  // Debounced commission preview inside Withdraw modal
+  const withdrawAmtNum = Number(withdrawAmount);
+  const canPreviewCommission = showWithdrawModal && Number.isFinite(withdrawAmtNum) && withdrawAmtNum >= 100;
+
+  useEffect(() => {
+    if (!canPreviewCommission) {
+      return;
+    }
+
+    let cancelled = false;
+    const timer = setTimeout(async () => {
+      setIsLoadingCommissionPreview(true);
+      try {
+        const res = await getCommissionPreviewApi(withdrawAmtNum);
+        if (cancelled) return;
+        const data = res?.data || res;
+        if (data && data.success !== false) {
+          const requested = Number(data.requestedAmount ?? data.amount ?? withdrawAmtNum);
+          const feePct = Number(data.commissionPct ?? data.feePct ?? data.withdrawalCommissionPct ?? 0);
+          const feeAmount = Number(data.commissionAmount ?? data.feeAmount ?? Math.round((requested * feePct) / 100));
+          const netAmount = Number(data.netAmount ?? data.payoutAmount ?? data.youReceive ?? Math.max(0, requested - feeAmount));
+          setCommissionPreview({ requested, feePct, feeAmount, netAmount });
+        } else {
+          setCommissionPreview(null);
+        }
+      } catch {
+        if (!cancelled) setCommissionPreview(null);
+      } finally {
+        if (!cancelled) setIsLoadingCommissionPreview(false);
+      }
+    }, 250);
+
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+  }, [canPreviewCommission, withdrawAmtNum]);
 
   // Show toast notification
   const triggerToast = (msg) => {
@@ -1819,6 +1860,31 @@ export default function DropshipperSettlementTracking({ onNavigate, onBack }) {
                   </div>
 
                   {/* Fee Matrix & SLA */}
+                  {canPreviewCommission && (isLoadingCommissionPreview || commissionPreview) && (
+                    <div className="p-3 bg-pink-50/70 rounded-xl border border-pink-200 text-xs">
+                      {isLoadingCommissionPreview ? (
+                        <div className="flex items-center gap-2 text-[#b90041] font-semibold">
+                          <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                          <span>Calculating commission breakdown...</span>
+                        </div>
+                      ) : (
+                        <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 font-semibold text-gray-800">
+                          <span>
+                            Requested: <strong className="text-gray-900">₹{commissionPreview.requested.toLocaleString('en-IN')}</strong>
+                          </span>
+                          <span className="text-gray-300">|</span>
+                          <span>
+                            Platform Fee ({commissionPreview.feePct}%): <strong className="text-rose-600">-₹{commissionPreview.feeAmount.toLocaleString('en-IN')}</strong>
+                          </span>
+                          <span className="text-gray-300">|</span>
+                          <span>
+                            You Receive: <strong className="text-emerald-700 font-black">₹{commissionPreview.netAmount.toLocaleString('en-IN')}</strong>
+                          </span>
+                        </div>
+                      )}
+                    </div>
+                  )}
+
                   <div className="p-3 bg-gray-50 rounded-xl text-xs space-y-1 border border-gray-100">
                     <div className="flex justify-between text-gray-500">
                       <span>Payout Gateway Fee:</span>

@@ -40,7 +40,7 @@ export default function SellerDropship1({ onNavigate, embedded = false, onNaviga
       const [ordersRes, prodsRes, profRes] = await Promise.allSettled([
         supplierApiService.fetchSupplierOrders(),
         supplierApiService.fetchSupplierProducts({ limit: 50 }),
-        supplierApiService.fetchSupplierProfile(),
+        supplierApiService.fetchSupplierProfile({ forceRefresh: isRefresh }),
       ]);
 
       if (ordersRes.status === 'fulfilled' && ordersRes.value) {
@@ -140,6 +140,8 @@ export default function SellerDropship1({ onNavigate, embedded = false, onNaviga
               type="button"
               onClick={() => loadDropshipData(true)}
               disabled={refreshing}
+              aria-label="Refresh"
+              title="Refresh"
               className="p-2.5 rounded-2xl border border-slate-200 text-slate-600 hover:bg-slate-50 transition active:scale-95 cursor-pointer disabled:opacity-50"
             >
               <RefreshCw className={`w-4 h-4 ${refreshing ? 'animate-spin' : ''}`} />

@@ -9,6 +9,8 @@ import {
   saveDropshipperMarginConfigApi,
   syncProductToChannelApi
 } from '../../services/dropshipperService';
+import { addDropshipperShopProductApi } from '../../services/dropshipperPlansService';
+import Swal from '../../utils/adminSwal';
 import {
   Package,
   Search,
@@ -30,7 +32,8 @@ import {
   Save,
   Tag,
   CheckSquare,
-  Square
+  Square,
+  Store
 } from 'lucide-react';
 import DropshipperCatalogExportModal from '../../components/dropshipper/DropshipperCatalogExportModal';
 import { toast } from 'sonner';
@@ -48,7 +51,116 @@ const CATEGORIES = [
   'Electronics'
 ];
 
-function filterAndSortWholesaleProducts(products, searchQuery, selectedCategory, priceFilter, sortBy) {
+/**
+ * Computes wholesale cost, selling price, net margin, and margin % for a product
+ * using the 3-tier dropshipper margin hierarchy (Item Override > Category Override > Global Strategy).
+ */
+function computeWholesaleProductMargins(product, marginConfig) {
+  const wholesale = Number(product?.price || 0);
+  const srp = Number(product?.mrp || Math.round(wholesale * 1.6));
+
+  if (!marginConfig) {
+    const defaultMargin = Math.max(0, srp - wholesale - 60);
+    return {
+      wholesale,
+      selling: srp,
+      margin: defaultMargin,
+      marginPct: srp > 0 ? Math.round((defaultMargin / srp) * 100) : 0,
+      ruleBadge: 'Default 60% SRP',
+      isCustomRule: false,
+      isItemOverride: false,
+      matchedProductRule: null
+    };
+  }
+
+  // Priority 1: Product-Specific Custom Override (Highest)
+  const productIdStr = String(product?.id || '');
+  const productSkuStr = String(product?.sku || '').toLowerCase();
+  const productTitleStr = String(product?.title || product?.name || '').toLowerCase();
+
+  const matchedProduct = (marginConfig.productRules || []).find((r) => {
+    if (!r) return false;
+    if (r.productId && String(r.productId) === productIdStr) return true;
+    if (r.sku && productSkuStr && String(r.sku).toLowerCase() === productSkuStr) return true;
+    if (r.title && productTitleStr && (productTitleStr.includes(r.title.toLowerCase()) || r.title.toLowerCase().includes(productTitleStr))) return true;
+    return false;
+  });
+
+  // Priority 2: Category-Specific Override (Medium)
+  const catName = (product?.category?.name || product?.categorySlug || '').toLowerCase();
+  const matchedCategory = (marginConfig.categoryRules || []).find((r) => {
+    const target = (r.categoryName || r.name || r.slug || '').toLowerCase();
+    return target && (target.includes(catName) || catName.includes(target));
+  });
+
+  let calculatedSelling;
+  let ruleBadge;
+  let isItemOverride = false;
+
+  if (matchedProduct) {
+    isItemOverride = true;
+    if (matchedProduct.customPrice && Number(matchedProduct.customPrice) > 0) {
+      calculatedSelling = Number(matchedProduct.customPrice);
+      const diff = calculatedSelling - wholesale;
+      ruleBadge = `Item Override: ₹${calculatedSelling} (${diff >= 0 ? '+' : ''}₹${diff})`;
+    } else if (matchedProduct.type === 'percentage') {
+      const val = Number(matchedProduct.value || matchedProduct.markupValue || 25);
+      calculatedSelling = wholesale * (1 + val / 100);
+      ruleBadge = `Item Override: +${val}%`;
+    } else {
+      const val = Number(matchedProduct.value || matchedProduct.markupValue || 300);
+      calculatedSelling = wholesale + val;
+      ruleBadge = `Item Override: +₹${val}`;
+    }
+  } else if (matchedCategory) {
+    const val = Number(matchedCategory.markupValue || matchedCategory.markup || 250);
+    calculatedSelling = wholesale + val;
+    ruleBadge = `Niche: ${matchedCategory.categoryName || matchedCategory.name} (+₹${val})`;
+  } else if (marginConfig.pricingStrategy === 'PERCENTAGE') {
+    const pct = Number(marginConfig.percentageMarkup || 25);
+    calculatedSelling = wholesale * (1 + pct / 100);
+    ruleBadge = `Rule: +${pct}% Markup`;
+  } else {
+    const fix = Number(marginConfig.fixedMarkup || 200);
+    calculatedSelling = wholesale + fix;
+    ruleBadge = `Rule: Fixed +₹${fix}`;
+  }
+
+  // Shipping mode
+  let shipping = 0;
+  if (marginConfig.shippingMode === 'FREE_TO_CUSTOMER') {
+    shipping = Number(marginConfig.estimatedShippingFee || 60);
+  }
+
+  // Smart Rounding (e.g. 752 -> 749, 800 -> 799) - Only apply if not an exact custom price
+  let finalSelling = Math.round(calculatedSelling);
+  if (!matchedProduct?.customPrice && marginConfig.smartRounding && finalSelling >= 100) {
+    finalSelling = Math.floor(finalSelling / 10) * 10 - 1;
+  }
+
+  const netMargin = Math.max(0, finalSelling - wholesale - shipping);
+  const marginPct = finalSelling > 0 ? Math.round((netMargin / finalSelling) * 100) : 0;
+
+  return {
+    wholesale,
+    selling: finalSelling,
+    margin: netMargin,
+    marginPct,
+    ruleBadge,
+    isCustomRule: Boolean(matchedProduct || matchedCategory || marginConfig.pricingStrategy),
+    isItemOverride,
+    matchedProductRule: matchedProduct || null
+  };
+}
+
+function filterAndSortWholesaleProducts(
+  products,
+  searchQuery,
+  selectedCategory,
+  priceFilter,
+  sortBy,
+  marginConfig = null
+) {
   return products
     .filter((p) => {
       if (searchQuery.trim()) {
@@ -80,12 +192,15 @@ function filterAndSortWholesaleProducts(products, searchQuery, selectedCategory,
     .sort((a, b) => {
       const priceA = Number(a.price || 0);
       const priceB = Number(b.price || 0);
-      const mrpA = Number(a.mrp || priceA * 1.6);
-      const mrpB = Number(b.mrp || priceB * 1.6);
-      const marginA = mrpA - priceA;
-      const marginB = mrpB - priceB;
 
-      if (sortBy === 'margin-high') return marginB - marginA;
+      if (sortBy === 'margin-high') {
+        const marginA = computeWholesaleProductMargins(a, marginConfig);
+        const marginB = computeWholesaleProductMargins(b, marginConfig);
+        if (marginB.marginPct !== marginA.marginPct) {
+          return marginB.marginPct - marginA.marginPct;
+        }
+        return marginB.margin - marginA.margin;
+      }
       if (sortBy === 'price-low') return priceA - priceB;
       if (sortBy === 'price-high') return priceB - priceA;
       if (sortBy === 'rating') return (Number(b.rating) || 4.5) - (Number(a.rating) || 4.5);
@@ -123,6 +238,64 @@ export default function DropshipperWholesaleCatalog() {
   // 1-Click Store Export Modal & Multi-Selection State (Step 4)
   const [selectedProductIds, setSelectedProductIds] = useState([]);
   const [isExportModalOpen, setIsExportModalOpen] = useState(false);
+  const [addingToShopId, setAddingToShopId] = useState(null);
+
+  const handleAddToMyShop = async (product) => {
+    if (!product?.id) return;
+    const marginData = computeProductMargins(product);
+    setAddingToShopId(product.id);
+    try {
+      const res = await addDropshipperShopProductApi({
+        productId: product.id,
+        sellingPrice: marginData.selling,
+      });
+      if (res?.success !== false) {
+        toast.success('Added to your hosted shop!', {
+          description: `Listed at ₹${marginData.selling.toLocaleString('en-IN')}.`,
+          action: {
+            label: 'Manage Shop',
+            onClick: () => navigate('/dropshipper-shop'),
+          },
+        });
+      } else {
+        toast.error(res?.message || 'Could not add product to your shop.');
+      }
+    } catch (err) {
+      const status = err?.response?.status;
+      const code = err?.response?.data?.code;
+      const msg = err?.response?.data?.message || 'Could not add product to your shop.';
+
+      if (status === 403 && (code === 'QUOTA_EXCEEDED' || code === 'PLAN_EXPIRED')) {
+        const result = await Swal.fire({
+          title: code === 'PLAN_EXPIRED' ? 'Subscription Plan Expired' : 'Product Quota Reached',
+          text:
+            code === 'PLAN_EXPIRED'
+              ? 'Your dropshipper plan has expired or is not active. Renew or activate a plan to add products to your hosted shop.'
+              : msg || 'You have reached the maximum number of products allowed on your current plan. Upgrade or buy a top-up pack.',
+          icon: 'warning',
+          showCancelButton: true,
+          confirmButtonText: code === 'PLAN_EXPIRED' ? 'Go to My Shop & Plans' : 'Upgrade / Buy Top-Up',
+          cancelButtonText: 'Close',
+          confirmButtonColor: '#b7004d',
+          cancelButtonColor: '#64748b',
+          customClass: {
+            popup: 'rounded-2xl font-sans',
+            title: 'text-lg font-bold text-gray-900',
+            htmlContainer: 'text-sm text-gray-600',
+            confirmButton: 'rounded-xl text-xs font-semibold px-4 py-2.5',
+            cancelButton: 'rounded-xl text-xs font-semibold px-4 py-2.5',
+          },
+        });
+        if (result.isConfirmed) {
+          navigate('/dropshipper-shop');
+        }
+      } else {
+        toast.error(msg);
+      }
+    } finally {
+      setAddingToShopId(null);
+    }
+  };
 
   // Filter & Sort Logic
   const filteredProducts = useMemo(
@@ -132,9 +305,10 @@ export default function DropshipperWholesaleCatalog() {
         searchQuery,
         selectedCategory,
         priceFilter,
-        sortBy
+        sortBy,
+        marginConfig
       ),
-    [products, searchQuery, selectedCategory, priceFilter, sortBy]
+    [products, searchQuery, selectedCategory, priceFilter, sortBy, marginConfig]
   );
 
   // Selection management helpers
@@ -206,103 +380,7 @@ export default function DropshipperWholesaleCatalog() {
 
   // 3. Dynamic Margin Computation using active Dropshipper Rules (3-Tier Hierarchy)
   // Priority 1: Product-Specific Custom Override -> Priority 2: Category Override -> Priority 3: Global Strategy
-  const computeProductMargins = (product) => {
-    const wholesale = Number(product.price || 0);
-    const srp = Number(product.mrp || Math.round(wholesale * 1.6));
-
-    if (!marginConfig) {
-      const defaultMargin = Math.max(0, srp - wholesale - 60);
-      return {
-        wholesale,
-        selling: srp,
-        margin: defaultMargin,
-        marginPct: srp > 0 ? Math.round((defaultMargin / srp) * 100) : 0,
-        ruleBadge: 'Default 60% SRP',
-        isCustomRule: false,
-        isItemOverride: false,
-        matchedProductRule: null
-      };
-    }
-
-    // Priority 1: Product-Specific Custom Override (Highest)
-    const productIdStr = String(product.id || '');
-    const productSkuStr = String(product.sku || '').toLowerCase();
-    const productTitleStr = String(product.title || product.name || '').toLowerCase();
-
-    const matchedProduct = (marginConfig.productRules || []).find((r) => {
-      if (!r) return false;
-      if (r.productId && String(r.productId) === productIdStr) return true;
-      if (r.sku && productSkuStr && String(r.sku).toLowerCase() === productSkuStr) return true;
-      if (r.title && productTitleStr && (productTitleStr.includes(r.title.toLowerCase()) || r.title.toLowerCase().includes(productTitleStr))) return true;
-      return false;
-    });
-
-    // Priority 2: Category-Specific Override (Medium)
-    const catName = (product.category?.name || product.categorySlug || '').toLowerCase();
-    const matchedCategory = (marginConfig.categoryRules || []).find((r) => {
-      const target = (r.categoryName || r.name || r.slug || '').toLowerCase();
-      return target && (target.includes(catName) || catName.includes(target));
-    });
-
-    let calculatedSelling;
-    let ruleBadge;
-    let isItemOverride = false;
-
-    if (matchedProduct) {
-      isItemOverride = true;
-      if (matchedProduct.customPrice && Number(matchedProduct.customPrice) > 0) {
-        calculatedSelling = Number(matchedProduct.customPrice);
-        const diff = calculatedSelling - wholesale;
-        ruleBadge = `Item Override: ₹${calculatedSelling} (${diff >= 0 ? '+' : ''}₹${diff})`;
-      } else if (matchedProduct.type === 'percentage') {
-        const val = Number(matchedProduct.value || matchedProduct.markupValue || 25);
-        calculatedSelling = wholesale * (1 + val / 100);
-        ruleBadge = `Item Override: +${val}%`;
-      } else {
-        const val = Number(matchedProduct.value || matchedProduct.markupValue || 300);
-        calculatedSelling = wholesale + val;
-        ruleBadge = `Item Override: +₹${val}`;
-      }
-    } else if (matchedCategory) {
-      const val = Number(matchedCategory.markupValue || matchedCategory.markup || 250);
-      calculatedSelling = wholesale + val;
-      ruleBadge = `Niche: ${matchedCategory.categoryName || matchedCategory.name} (+₹${val})`;
-    } else if (marginConfig.pricingStrategy === 'PERCENTAGE') {
-      const pct = Number(marginConfig.percentageMarkup || 25);
-      calculatedSelling = wholesale * (1 + pct / 100);
-      ruleBadge = `Rule: +${pct}% Markup`;
-    } else {
-      const fix = Number(marginConfig.fixedMarkup || 200);
-      calculatedSelling = wholesale + fix;
-      ruleBadge = `Rule: Fixed +₹${fix}`;
-    }
-
-    // Shipping mode
-    let shipping = 0;
-    if (marginConfig.shippingMode === 'FREE_TO_CUSTOMER') {
-      shipping = Number(marginConfig.estimatedShippingFee || 60);
-    }
-
-    // Smart Rounding (e.g. 749 or 799) - Only apply if not an exact custom price
-    let finalSelling = Math.round(calculatedSelling);
-    if (!matchedProduct?.customPrice && marginConfig.smartRounding && finalSelling >= 100) {
-      finalSelling = Math.floor(finalSelling / 10) * 10 - 1;
-    }
-
-    const netMargin = Math.max(0, finalSelling - wholesale - shipping);
-    const marginPct = finalSelling > 0 ? Math.round((netMargin / finalSelling) * 100) : 0;
-
-    return {
-      wholesale,
-      selling: finalSelling,
-      margin: netMargin,
-      marginPct,
-      ruleBadge,
-      isCustomRule: Boolean(matchedProduct || matchedCategory || marginConfig.pricingStrategy),
-      isItemOverride,
-      matchedProductRule: matchedProduct || null
-    };
-  };
+  const computeProductMargins = (product) => computeWholesaleProductMargins(product, marginConfig);
 
   // 4. Navigate to Order Push with preselected product & pre-filled margin selling price
   const handlePushOrder = (product, overrideSellingPrice = null) => {
@@ -624,7 +702,7 @@ export default function DropshipperWholesaleCatalog() {
                 {marginConfig ? (
                   <>
                     Active Strategy: <strong className="text-purple-900">{marginConfig.pricingStrategy === 'PERCENTAGE' ? `+${marginConfig.percentageMarkup}% Markup` : `+₹${marginConfig.fixedMarkup} Fixed Markup`}</strong>
-                    {' • '}Smart Rounding: <strong>{marginConfig.smartRounding ? 'ON (.99)' : 'OFF'}</strong>
+                    {' • '}Smart Rounding: <strong>{marginConfig.smartRounding ? 'ON (Ends in 9)' : 'OFF'}</strong>
                     {' • '}Shipping: <strong>{marginConfig.shippingMode === 'FREE_TO_CUSTOMER' ? `Free to Buyer (-₹${marginConfig.estimatedShippingFee || 60})` : 'Charged to Buyer'}</strong>
                     {marginConfig.categoryRules?.length > 0 && ` • ${marginConfig.categoryRules.length} Niche Rules Applied`}
                   </>
@@ -960,6 +1038,26 @@ export default function DropshipperWholesaleCatalog() {
                         <span>Push</span>
                       </button>
                     </div>
+
+                    <button
+                      type="button"
+                      disabled={addingToShopId === p.id}
+                      onClick={() => handleAddToMyShop(p)}
+                      className="w-full py-2 px-2 rounded-xl bg-pink-50 hover:bg-pink-100 text-[#b7004d] border border-pink-200 text-[11px] font-bold flex items-center justify-center gap-1.5 transition-colors cursor-pointer disabled:opacity-60"
+                      title="Add this product to your hosted public storefront"
+                    >
+                      {addingToShopId === p.id ? (
+                        <>
+                          <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                          <span>Adding...</span>
+                        </>
+                      ) : (
+                        <>
+                          <Store className="w-3.5 h-3.5" />
+                          <span>Add to My Shop</span>
+                        </>
+                      )}
+                    </button>
                   </div>
                 </div>
               );

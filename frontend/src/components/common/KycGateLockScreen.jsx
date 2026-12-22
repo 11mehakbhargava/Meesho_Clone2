@@ -42,10 +42,10 @@ export default function KycGateLockScreen({ featureName = "This Feature" }) {
 
         {/* Headings */}
         <h2 className="text-2xl sm:text-3xl font-black text-gray-900 tracking-tight">
-          {featureName} is Currently Locked
+          {`${featureName || 'This Feature'} — Currently Locked`}
         </h2>
         <p className="text-sm sm:text-base text-gray-600 mt-2 max-w-lg mx-auto leading-relaxed">
-          To comply with trade compliance and prevent fraudulent order dispatches, Meesho requires all B2B Dropshippers to complete a simple 4-step business and bank verification.
+          To comply with trade compliance and prevent fraudulent order dispatches, MShoppy requires all B2B Dropshippers to complete a simple 4-step business and bank verification.
         </p>
 
         {/* Benefits Grid */}

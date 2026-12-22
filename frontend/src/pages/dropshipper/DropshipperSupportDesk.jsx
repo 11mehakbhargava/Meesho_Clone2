@@ -116,11 +116,11 @@ export default function DropshipperSupportDesk() {
       const res = await getDropshipperTicketsApi(effectiveUid);
       if (res?.success) {
         setTickets(res.tickets || []);
-        if (showToast) toast.success(`Synced ${res.totalCount || 0} tickets from PostgreSQL!`);
+        if (showToast) toast.success(`Refreshed ${res.totalCount || 0} tickets.`);
       }
     } catch (err) {
       console.error("Failed to load support tickets:", err);
-      toast.error("Failed to load tickets from database");
+      toast.error("Failed to load support tickets");
     } finally {
       setIsLoadingTickets(false);
       setIsRefreshing(false);
@@ -320,7 +320,7 @@ export default function DropshipperSupportDesk() {
         toast.success(`Support Ticket #${res.ticket.id} raised successfully!`, {
           description: proofImages.length > 0 
             ? `Saved with ${proofImages.length} proof photos attached. Supplier claim initiated!`
-            : "Saved directly in PostgreSQL database. SLA response within 2 hours."
+            : "Ticket recorded. SLA response within 2 hours."
         });
 
         // Reset Form & Close Modal
@@ -439,7 +439,7 @@ export default function DropshipperSupportDesk() {
                 onClick={() => loadTickets(true)}
                 disabled={isRefreshing}
                 className="rounded-xl border-pink-200 text-slate-700 hover:bg-white text-xs font-semibold py-2.5 px-3 cursor-pointer shrink-0"
-                title="Sync from Database"
+                title="Refresh Tickets"
               >
                 <RefreshCw className={`w-3.5 h-3.5 ${isRefreshing ? 'animate-spin text-[#b7004d]' : ''}`} />
               </Button>
@@ -463,7 +463,7 @@ export default function DropshipperSupportDesk() {
               <span className="text-xl sm:text-2xl font-black text-slate-900">{totalCount}</span>
               <FileText className="w-4 h-4 sm:w-5 sm:h-5 text-slate-400" />
             </div>
-            <span className="text-[10px] sm:text-[11px] text-slate-500 block truncate">PostgreSQL synchronized</span>
+            <span className="text-[10px] sm:text-[11px] text-slate-500 block truncate">Live sync</span>
           </div>
 
           <div className="bg-white rounded-2xl p-3.5 sm:p-5 border border-slate-200/80 shadow-xs space-y-1">
@@ -487,7 +487,7 @@ export default function DropshipperSupportDesk() {
           <div className="bg-white rounded-2xl p-3.5 sm:p-5 border border-slate-200/80 shadow-xs space-y-1">
             <span className="text-[10px] sm:text-[11px] font-bold text-[#b7004d] uppercase tracking-wider">Avg Resolution</span>
             <div className="flex items-center justify-between">
-              <span className="text-xl sm:text-2xl font-black text-[#b7004d]">&lt; 2.4h</span>
+              <span className="text-xl sm:text-2xl font-black text-[#b7004d]">{tickets.length === 0 ? '—' : '< 2.4h'}</span>
               <ShieldAlert className="w-4 h-4 sm:w-5 sm:h-5 text-[#b7004d]" />
             </div>
             <span className="text-[10px] sm:text-[11px] text-slate-500 block truncate">Fast-track partner SLA</span>
@@ -534,7 +534,7 @@ export default function DropshipperSupportDesk() {
         {isLoadingTickets ? (
           <div className="bg-white rounded-3xl p-12 text-center border border-slate-200 flex flex-col items-center justify-center gap-2">
             <RefreshCw className="w-8 h-8 animate-spin text-[#b7004d]" />
-            <span className="text-xs font-bold text-slate-700">Connecting to PostgreSQL Support Tickets...</span>
+            <span className="text-xs font-bold text-slate-700">Loading Support Tickets...</span>
             <p className="text-[11px] text-slate-400">Loading verified claims and dispute chat history.</p>
           </div>
         ) : filteredTickets.length === 0 ? (
@@ -769,7 +769,7 @@ export default function DropshipperSupportDesk() {
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div className="space-y-1">
                     <Label className="text-[11px] font-bold text-slate-700 uppercase tracking-wider">
-                      Related Order (From DB)
+                      Related Order
                     </Label>
                     <select
                       value={newOrderId}
@@ -871,7 +871,7 @@ export default function DropshipperSupportDesk() {
                     {isSubmittingTicket ? (
                       <>
                         <RefreshCw className="w-3.5 h-3.5 animate-spin" />
-                        <span>Saving to PostgreSQL...</span>
+                        <span>Submitting Ticket...</span>
                       </>
                     ) : isUploadingProof ? (
                       <>

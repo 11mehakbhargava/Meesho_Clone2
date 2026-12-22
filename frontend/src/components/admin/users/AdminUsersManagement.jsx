@@ -5,6 +5,7 @@ import { auth } from '../../../utils/firebase';
 import { resolveAdminAuthToken } from '../../../utils/authToken';
 import { useSelector } from 'react-redux';
 import { toast } from 'sonner';
+import { confirmAction } from '../../../utils/adminSwal';
 import { exportToCsv } from '../../../utils/csvExporter';
 
 import FilterBar from '../../common/FilterBar';
@@ -35,6 +36,8 @@ export default function AdminUsersManagement({ canManage }) {
   const [searchTerm, setSearchTerm] = useState('');
   const [selectedRole, setSelectedRole] = useState('ALL');
   const [actionLoadingId, setActionLoadingId] = useState(null);
+  const [currentPage, setCurrentPage] = useState(1);
+  const PAGE_SIZE = 25;
 
   // Edit Modal State
   const [editingUser, setEditingUser] = useState(null);
@@ -91,6 +94,15 @@ export default function AdminUsersManagement({ canManage }) {
     }, 300);
     return () => clearTimeout(delayDebounce);
   }, [searchTerm]);
+
+  const totalPages = Math.max(1, Math.ceil(users.length / PAGE_SIZE));
+  const safePage = Math.min(currentPage, totalPages);
+  const paginatedUsers = users.slice(
+    (safePage - 1) * PAGE_SIZE,
+    safePage * PAGE_SIZE
+  );
+  const startItem = users.length === 0 ? 0 : (safePage - 1) * PAGE_SIZE + 1;
+  const endItem = Math.min(safePage * PAGE_SIZE, users.length);
 
   // 2. Open Edit User Modal
   const handleOpenEdit = (user) => {
@@ -173,9 +185,14 @@ export default function AdminUsersManagement({ canManage }) {
   // 5. Toggle User Active / Deactivate Status
   const handleToggleStatus = async (userId, newStatus, userName) => {
     const actionLabel = newStatus ? 'activate' : 'deactivate';
-    if (!window.confirm(`Are you sure you want to ${actionLabel} account for "${userName}"?`)) {
-      return;
-    }
+    const confirmed = await confirmAction({
+      title: newStatus ? 'Activate Account' : 'Deactivate Account',
+      text: `Are you sure you want to ${actionLabel} account for "${userName}"?`,
+      confirmButtonText: newStatus ? 'Activate' : 'Deactivate',
+      icon: newStatus ? 'question' : 'warning',
+      danger: !newStatus,
+    });
+    if (!confirmed) return;
 
     try {
       setActionLoadingId(userId);
@@ -212,9 +229,13 @@ export default function AdminUsersManagement({ canManage }) {
 
   // 6. Delete User
   const handleDeleteUser = async (userId, userName) => {
-    if (!window.confirm(`Are you sure you want to delete user "${userName}"?`)) {
-      return;
-    }
+    const confirmed = await confirmAction({
+      title: 'Delete User',
+      text: `Are you sure you want to delete user "${userName}"?`,
+      confirmButtonText: 'Delete',
+      danger: true,
+    });
+    if (!confirmed) return;
 
     try {
       setActionLoadingId(userId);
@@ -266,21 +287,27 @@ export default function AdminUsersManagement({ canManage }) {
       <FilterBar
         tabs={ROLES}
         activeTab={selectedRole}
-        onTabChange={setSelectedRole}
+        onTabChange={(val) => {
+          setSelectedRole(val);
+          setCurrentPage(1);
+        }}
         totalCount={users.length}
         countLabel="Users"
         onRefresh={() => fetchUsers(true)}
         refreshing={refreshing}
         searchPlaceholder="Search by name, email, or phone..."
         searchValue={searchTerm}
-        onSearchChange={setSearchTerm}
+        onSearchChange={(val) => {
+          setSearchTerm(val);
+          setCurrentPage(1);
+        }}
         onExport={handleExportUsers}
         exportLabel="Export Users"
       />
 
       {/* ── USERS DATA TABLE ─────────────────────────────────── */}
       <UserTable
-        users={users}
+        users={paginatedUsers}
         loading={loading}
         currentAdminId={currentUser?.id}
         actionLoadingId={actionLoadingId}
@@ -290,6 +317,37 @@ export default function AdminUsersManagement({ canManage }) {
         onEditUser={handleOpenEdit}
         onToggleStatus={handleToggleStatus}
       />
+
+      {!loading && users.length > 0 && (
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-white px-4 py-3 rounded-xl border border-gray-100 shadow-xs text-xs text-gray-600">
+          <span>
+            Showing <strong className="text-gray-900">{startItem}–{endItem}</strong> of{' '}
+            <strong className="text-gray-900">{users.length}</strong> users
+          </span>
+          <div className="flex items-center gap-2">
+            <span className="text-gray-500 mr-1">
+              Page <strong className="text-gray-900">{safePage}</strong> of{' '}
+              <strong className="text-gray-900">{totalPages}</strong>
+            </span>
+            <button
+              type="button"
+              onClick={() => setCurrentPage(Math.max(1, safePage - 1))}
+              disabled={safePage <= 1}
+              className="px-3 py-1.5 rounded-lg border border-gray-200 bg-white font-semibold text-gray-700 hover:bg-gray-50 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer transition-colors"
+            >
+              Prev
+            </button>
+            <button
+              type="button"
+              onClick={() => setCurrentPage(Math.min(totalPages, safePage + 1))}
+              disabled={safePage >= totalPages}
+              className="px-3 py-1.5 rounded-lg border border-gray-200 bg-white font-semibold text-gray-700 hover:bg-gray-50 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer transition-colors"
+            >
+              Next
+            </button>
+          </div>
+        </div>
+      )}
 
       {/* ── EDIT USER MODAL (NAME, EMAIL, PHONE, ROLE, PASSWORD, STATUS) */}
       <EditUserModal

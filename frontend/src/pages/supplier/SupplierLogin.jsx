@@ -4,7 +4,7 @@ import { signInWithEmailAndPassword, createUserWithEmailAndPassword } from 'fire
 import { auth } from '../../utils/firebase';
 import { useDispatch } from 'react-redux';
 import { loginSuccess } from '../../redux/userSlice';
-import supplierApiService from '../../services/supplierApiService';
+import supplierApiService, { buildDefaultStoreName } from '../../services/supplierApiService';
 import { setStoredSupplierSubRole, setStoredSupplierPermissions } from './supplierNavConfig';
 import { Eye, EyeOff } from 'lucide-react';
 
@@ -266,7 +266,7 @@ export default function SupplierLogin({ onNavigate, onBack, defaultTab }) {
         firebaseUid: firebaseUser.uid,
         email: firebaseUser.email,
         fullName: regData.fullName.trim(),
-        storeName: `${regData.fullName.trim()}'s Store`,
+        storeName: buildDefaultStoreName(regData.fullName.trim(), 'Supplier'),
         phone: cleanPhone,
         password: regData.password,
         idToken,

@@ -3,6 +3,7 @@ import axios from 'axios';
 import { auth } from '../../../utils/firebase';
 import { useSelector } from 'react-redux';
 import { toast } from 'sonner';
+import { confirmAction } from '../../../utils/adminSwal';
 import { Plus, FileText } from 'lucide-react';
 import { Button } from '../../ui/button';
 import { API_BASE } from '../../../config/apiConfig';
@@ -163,13 +164,13 @@ export default function AdminCmsManagement() {
   };
 
   const handleDeletePage = async (page) => {
-    if (
-      !window.confirm(
-        `Are you sure you want to delete "${page.title}" (/p/${page.slug})? This action cannot be undone.`
-      )
-    ) {
-      return;
-    }
+    const confirmed = await confirmAction({
+      title: 'Delete CMS Page',
+      text: `Are you sure you want to delete "${page.title}" (/p/${page.slug})? This action cannot be undone.`,
+      confirmButtonText: 'Delete',
+      danger: true,
+    });
+    if (!confirmed) return;
 
     try {
       const token = await getAuthToken();

@@ -9,7 +9,8 @@ import supplierApiService, {
   getAuthToken,
   getImpersonatedStore,
   setImpersonatedStore,
-  clearImpersonatedStore
+  clearImpersonatedStore,
+  formatStoreDisplayName
 } from '../../services/supplierApiService';
 import { API_BASE } from '../../config/apiConfig';
 import { auth } from '../../utils/firebase';
@@ -264,7 +265,7 @@ export default function SellerWebDashboard1({ onNavigate, initialTab }) {
         supplierApiService.fetchDashboardStats(),
         supplierApiService.fetchSupplierProducts({ limit: 10 }),
         supplierApiService.fetchSupplierOrders({ limit: 10 }),
-        supplierApiService.fetchSupplierProfile(),
+        supplierApiService.fetchSupplierProfile({ forceRefresh: isRefresh }),
         fetchSupplierKyc(),
       ]);
 
@@ -512,8 +513,8 @@ export default function SellerWebDashboard1({ onNavigate, initialTab }) {
 
   const isSupplierSuperAdmin = currentSubRole === 'SUPPLIER_SUPER_ADMIN';
   const supplierDisplayName =
-    (isSupplierSuperAdmin && impersonatedStore?.storeName) ||
-    (typeof profile?.storeName === 'string' && profile.storeName.trim()) ||
+    (isSupplierSuperAdmin && formatStoreDisplayName(impersonatedStore?.storeName)) ||
+    formatStoreDisplayName(profile?.storeName) ||
     (typeof profile?.fullName === 'string' && profile.fullName.trim()) ||
     (typeof profile?.name === 'string' && profile.name.trim()) ||
     'Verified Supplier';
@@ -650,14 +651,16 @@ export default function SellerWebDashboard1({ onNavigate, initialTab }) {
             <span>Test Chime 🎵</span>
           </button>
 
-          <button
-            type="button"
-            onClick={() => handleTabChange('staff')}
-            className="inline-flex items-center gap-1.5 font-bold text-pink-700 hover:text-pink-800 bg-pink-50 hover:bg-pink-100 px-3 py-1 rounded-lg transition cursor-pointer text-xs"
-          >
-            <Sparkles className="w-3.5 h-3.5" />
-            <span>Switch / Test RBAC Roles</span>
-          </button>
+          {import.meta.env.DEV && (
+            <button
+              type="button"
+              onClick={() => handleTabChange('staff')}
+              className="inline-flex items-center gap-1.5 font-bold text-pink-700 hover:text-pink-800 bg-pink-50 hover:bg-pink-100 px-3 py-1 rounded-lg transition cursor-pointer text-xs"
+            >
+              <Sparkles className="w-3.5 h-3.5" />
+              <span>Switch / Test RBAC Roles</span>
+            </button>
+          )}
         </div>
       </div>
 

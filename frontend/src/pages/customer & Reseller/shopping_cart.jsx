@@ -36,6 +36,7 @@ export default function ShoppingCart({ onNavigate, onBack }) {
 
   const [couponCode, setCouponCode] = useState('');
   const [appliedCoupon, setAppliedCoupon] = useState(null);
+  const [couponError, setCouponError] = useState('');
   const [showLoginModal, setShowLoginModal] = useState(false);
 
   const isUserAuthenticated = () => {
@@ -184,15 +185,18 @@ export default function ShoppingCart({ onNavigate, onBack }) {
   const handleApplyCoupon = async (code) => {
     const codeToApply = (code || couponCode || '').trim().toUpperCase();
     if (!codeToApply) {
+      setCouponError('Please enter a coupon code.');
       triggerToast('Please enter a coupon code');
       return;
     }
+    setCouponError('');
     try {
       const res = await validateCoupon(codeToApply, rawProductTotal);
-      if (res?.success && res.data) {
+      if (res?.success && res?.valid !== false && res.data) {
         setAppliedCoupon(res.data.code);
         setCouponDiscount(res.data.discountAmount);
         setCouponCode('');
+        setCouponError('');
         localStorage.setItem('mshoppy_applied_coupon', JSON.stringify(res.data));
         if (res.data.isReferralCode || (res.data.code && res.data.code.startsWith('MSHOPPY'))) {
           localStorage.setItem('mshoppy_referral_code', res.data.code);
@@ -200,16 +204,21 @@ export default function ShoppingCart({ onNavigate, onBack }) {
         setShowCouponsModal(false);
         triggerToast(`🎉 Code "${res.data.code}" Applied! Saved ₹${res.data.discountAmount}`);
       } else {
-        triggerToast(res?.message || 'Invalid coupon code. Only generated codes are accepted.');
+        const errMsg = res?.message || res?.error || 'Invalid or ineligible coupon code.';
+        setCouponError(errMsg);
+        triggerToast(errMsg);
       }
-    } catch {
-      triggerToast('Failed to validate coupon code');
+    } catch (err) {
+      const errMsg = err?.message || 'Invalid or ineligible coupon code.';
+      setCouponError(errMsg);
+      triggerToast(errMsg);
     }
   };
 
   const handleRemoveCoupon = () => {
     setAppliedCoupon(null);
     setCouponDiscount(0);
+    setCouponError('');
     localStorage.removeItem('mshoppy_applied_coupon');
     triggerToast('Coupon removed');
   };
@@ -770,7 +779,16 @@ export default function ShoppingCart({ onNavigate, onBack }) {
                       <input
                         type="text"
                         value={couponCode}
-                        onChange={(e) => setCouponCode(e.target.value.toUpperCase())}
+                        onChange={(e) => {
+                          setCouponCode(e.target.value.toUpperCase());
+                          if (couponError) setCouponError('');
+                        }}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter') {
+                            e.preventDefault();
+                            handleApplyCoupon();
+                          }
+                        }}
                         placeholder="Enter Coupon or Referral Code"
                         className="flex-1 bg-[#f8f9fb] border border-slate-200 rounded-xl px-3.5 py-2.5 text-xs font-bold text-slate-800 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-pink-400 uppercase tracking-wider"
                       />
@@ -782,6 +800,13 @@ export default function ShoppingCart({ onNavigate, onBack }) {
                         Apply
                       </button>
                     </div>
+
+                    {couponError && (
+                      <p role="alert" className="text-[11px] font-bold text-red-500 flex items-center gap-1 animate-in fade-in">
+                        <span className="material-symbols-outlined text-xs">error</span>
+                        <span>{couponError}</span>
+                      </p>
+                    )}
 
                     <div className="pt-1">
                       <button

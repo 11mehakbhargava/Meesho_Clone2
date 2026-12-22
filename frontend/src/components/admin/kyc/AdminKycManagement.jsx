@@ -174,7 +174,7 @@ export default function AdminKycManagement({ initialType = 'ALL' }) {
             KYC Verification Hub
           </h2>
           <p className="text-xs text-gray-500 mt-0.5">
-            Review and verify Dropshippers and Affiliate Partner identity documents.
+            Review and verify Suppliers, Dropshippers, and Affiliate Partner identity documents.
           </p>
         </div>
 

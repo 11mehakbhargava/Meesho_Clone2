@@ -49,15 +49,26 @@ export default function RiderPortalAuth() {
     setError('');
     setLoading(true);
     try {
-      await signInWithEmailAndPassword(auth, loginEmail.trim(), loginPassword);
+      const cred = await signInWithEmailAndPassword(auth, loginEmail.trim(), loginPassword);
+      const idToken = await cred.user.getIdToken();
       const res = await logisticsApi.portalLogin('RIDER');
       if (res.success && res.data?.user) {
-        dispatch(loginSuccess(res.data.user));
+        try {
+          localStorage.setItem('riderToken', idToken);
+        } catch {
+          // ignore storage quota errors
+        }
+        dispatch(loginSuccess({ ...res.data.user, token: idToken }));
         toast.success('Welcome back, Delivery Partner!');
         navigate('/rider');
       }
     } catch (err) {
       await signOut(auth).catch(() => {});
+      try {
+        localStorage.removeItem('riderToken');
+      } catch {
+        // ignore
+      }
       dispatch(logout());
       const msg = err.response?.data?.message || err.message || 'Rider login failed.';
       setError(msg);
@@ -72,7 +83,8 @@ export default function RiderPortalAuth() {
     setError('');
     setLoading(true);
     try {
-      await createUserWithEmailAndPassword(auth, regForm.email.trim(), regForm.password);
+      const cred = await createUserWithEmailAndPassword(auth, regForm.email.trim(), regForm.password);
+      const idToken = await cred.user.getIdToken();
       const res = await logisticsApi.selfRegisterRider({
         fullName: regForm.fullName,
         phone: regForm.phone,
@@ -84,12 +96,22 @@ export default function RiderPortalAuth() {
         upiId: regForm.upiId,
       });
       if (res.success && res.data?.profile) {
-        dispatch(loginSuccess(res.data.profile));
+        try {
+          localStorage.setItem('riderToken', idToken);
+        } catch {
+          // ignore storage quota errors
+        }
+        dispatch(loginSuccess({ ...res.data.profile, token: idToken }));
         toast.success('Rider KYC submitted! Redirecting to your verification status...');
         navigate('/rider');
       }
     } catch (err) {
       await signOut(auth).catch(() => {});
+      try {
+        localStorage.removeItem('riderToken');
+      } catch {
+        // ignore
+      }
       dispatch(logout());
       const msg = err.response?.data?.message || err.message || 'Registration failed.';
       setError(msg);
@@ -118,6 +140,7 @@ export default function RiderPortalAuth() {
         <Input
           id="rider-password"
           type="password"
+          autoComplete="current-password"
           required
           value={loginPassword}
           onChange={(e) => setLoginPassword(e.target.value)}

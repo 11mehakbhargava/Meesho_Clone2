@@ -20,6 +20,22 @@ function notifyListeners() {
 }
 
 /**
+ * Persist affiliate session locally and notify subscribers without making a network request.
+ */
+export function saveAffiliateSession({ token, user, stats } = {}) {
+  if (token) {
+    localStorage.setItem(TOKEN_KEY, token);
+  }
+  if (user) {
+    localStorage.setItem(USER_KEY, JSON.stringify(user));
+  }
+  if (stats) {
+    localStorage.setItem(STATS_KEY, JSON.stringify(stats));
+  }
+  notifyListeners();
+}
+
+/**
  * Affiliate Partner Login via Verified Firebase Bearer Token, Mobile/Email & OTP
  */
 export async function loginAffiliate({ phone, email, fullName, referralCode, otp, idToken, token }) {
@@ -41,17 +57,11 @@ export async function loginAffiliate({ phone, email, fullName, referralCode, otp
     }
 
     const sessionToken = data.token || bearerToken;
-    if (sessionToken) {
-      localStorage.setItem(TOKEN_KEY, sessionToken);
-    }
-    if (data.user) {
-      localStorage.setItem(USER_KEY, JSON.stringify(data.user));
-    }
-    if (data.stats) {
-      localStorage.setItem(STATS_KEY, JSON.stringify(data.stats));
-    }
-
-    notifyListeners();
+    saveAffiliateSession({
+      token: sessionToken,
+      user: data.user,
+      stats: data.stats,
+    });
     return data;
   } catch (error) {
     console.error('Affiliate login API error:', error);
@@ -153,11 +163,20 @@ export async function fetchAffiliateStats() {
     if (data && data.success && data.stats) {
       const dbStats = {
         ...data.stats,
+        kycStatus: data.stats.kycStatus || 'NOT_SUBMITTED',
         totalCommission: Number(data.stats.totalCommission || 0),
         clicks: Number(data.stats.clicks || 0),
         convertedOrders: Number(data.stats.convertedOrders || 0),
         recentOrders: Array.isArray(data.stats.recentOrders) ? data.stats.recentOrders : []
       };
+      try {
+        const storedUserRaw = localStorage.getItem(USER_KEY);
+        if (storedUserRaw) {
+          const parsedUser = JSON.parse(storedUserRaw);
+          localStorage.setItem(USER_KEY, JSON.stringify({ ...parsedUser, kycStatus: dbStats.kycStatus }));
+        }
+        localStorage.setItem(STATS_KEY, JSON.stringify(dbStats));
+      } catch { /* ignore */ }
       notifyListeners();
       return dbStats;
     }

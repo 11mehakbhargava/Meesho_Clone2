@@ -4,6 +4,7 @@ import axios from 'axios';
 import { auth } from '../../../utils/firebase';
 import { resolveClientAuthToken } from '../../../utils/authToken';
 import { toast } from 'sonner';
+import { confirmAction, promptInput } from '../../../utils/adminSwal';
 import { exportToCsv } from '../../../utils/csvExporter';
 
 import ProductsStatsGrid from './ProductsStatsGrid';
@@ -47,6 +48,10 @@ export default function AdminProductsManagement() {
   const [categoryFilter, setCategoryFilter] = useState('ALL');
   const [searchTerm, setSearchTerm] = useState('');
 
+  // Pagination
+  const [currentPage, setCurrentPage] = useState(1);
+  const PAGE_SIZE = 25;
+
   // Selected Product for modal inspection & stock editing
   const [selectedProduct, setSelectedProduct] = useState(null);
   const [actionLoading, setActionLoading] = useState(false);
@@ -78,17 +83,23 @@ export default function AdminProductsManagement() {
 
     let reason = '';
     if (action === 'DELETE') {
-      const confirmed = window.confirm(
-        `Are you sure you want to permanently delete ${selectedIds.length} selected products? This will also remove them from active carts and wishlists.`
-      );
+      const confirmed = await confirmAction({
+        title: 'Delete Selected Products',
+        text: `Are you sure you want to permanently delete ${selectedIds.length} selected products? This will also remove them from active carts and wishlists.`,
+        confirmButtonText: 'Delete All',
+        danger: true,
+      });
       if (!confirmed) return;
     } else if (action === 'REJECT') {
-      const enteredReason = window.prompt(
-        `Enter rejection reason for ${selectedIds.length} products:`,
-        'Batch rejected by compliance team.'
-      );
-      if (!enteredReason || !enteredReason.trim()) return;
-      reason = enteredReason.trim();
+      const enteredReason = await promptInput({
+        title: 'Reject Selected Products',
+        text: `Enter rejection reason for ${selectedIds.length} products:`,
+        inputValue: 'Batch rejected by compliance team.',
+        inputPlaceholder: 'Enter rejection reason...',
+        confirmButtonText: 'Reject Selected',
+      });
+      if (!enteredReason) return;
+      reason = enteredReason;
     }
 
     try {
@@ -197,6 +208,15 @@ export default function AdminProductsManagement() {
     return () => clearTimeout(timer);
   }, [searchTerm]);
 
+  const totalPages = Math.max(1, Math.ceil(products.length / PAGE_SIZE));
+  const safePage = Math.min(currentPage, totalPages);
+  const paginatedProducts = products.slice(
+    (safePage - 1) * PAGE_SIZE,
+    safePage * PAGE_SIZE
+  );
+  const startItem = products.length === 0 ? 0 : (safePage - 1) * PAGE_SIZE + 1;
+  const endItem = Math.min(safePage * PAGE_SIZE, products.length);
+
   // Handler: Approve Product
   const handleApproveProduct = async (productId) => {
     try {
@@ -232,11 +252,16 @@ export default function AdminProductsManagement() {
 
   // Handler: Reject Product
   const handleRejectProduct = async (productId, defaultReason = '') => {
-    const reason = window.prompt(
-      'Enter reason for product rejection (visible to supplier):',
-      defaultReason || 'Product details or images do not comply with marketplace standards.'
-    );
-    if (!reason || !reason.trim()) return;
+    const reason = await promptInput({
+      title: 'Reject Product',
+      text: 'Enter reason for product rejection (visible to supplier):',
+      inputValue:
+        defaultReason ||
+        'Product details or images do not comply with marketplace standards.',
+      inputPlaceholder: 'Enter rejection reason...',
+      confirmButtonText: 'Reject Product',
+    });
+    if (!reason) return;
 
     try {
       setActionLoading(true);
@@ -313,9 +338,13 @@ export default function AdminProductsManagement() {
 
   // Handler: Delete Product
   const handleDeleteProduct = async (productId, productTitle) => {
-    if (!window.confirm(`Are you sure you want to delete "${productTitle}"? This cannot be undone.`)) {
-      return;
-    }
+    const confirmed = await confirmAction({
+      title: 'Delete Product',
+      text: `Are you sure you want to delete "${productTitle}"? This cannot be undone.`,
+      confirmButtonText: 'Delete',
+      danger: true,
+    });
+    if (!confirmed) return;
 
     try {
       setActionLoading(true);
@@ -384,19 +413,31 @@ export default function AdminProductsManagement() {
       <FilterBar
         searchPlaceholder="Search by product name, supplier, or category..."
         searchValue={searchTerm}
-        onSearchChange={setSearchTerm}
+        onSearchChange={(val) => {
+          setSearchTerm(val);
+          setCurrentPage(1);
+        }}
         tabs={STATUS_TABS}
         activeTab={statusFilter}
-        onTabChange={setStatusFilter}
+        onTabChange={(val) => {
+          setStatusFilter(val);
+          setCurrentPage(1);
+        }}
         dropdowns={[
           {
             value: categoryFilter,
-            onChange: setCategoryFilter,
+            onChange: (val) => {
+              setCategoryFilter(val);
+              setCurrentPage(1);
+            },
             options: categoryOptions
           },
           {
             value: stockFilter,
-            onChange: setStockFilter,
+            onChange: (val) => {
+              setStockFilter(val);
+              setCurrentPage(1);
+            },
             options: STOCK_OPTIONS
           }
         ]}
@@ -410,7 +451,7 @@ export default function AdminProductsManagement() {
 
       {/* ── 3. PRODUCTS DATA TABLE ─────────────────────────────────── */}
       <ProductsTable
-        products={products}
+        products={paginatedProducts}
         loading={loading}
         onInspectProduct={setSelectedProduct}
         onApproveProduct={handleApproveProduct}
@@ -420,6 +461,37 @@ export default function AdminProductsManagement() {
         onToggleSelect={handleToggleSelect}
         onToggleSelectAll={handleToggleSelectAll}
       />
+
+      {!loading && products.length > 0 && (
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-white px-4 py-3 rounded-xl border border-gray-100 shadow-xs text-xs text-gray-600">
+          <span>
+            Showing <strong className="text-gray-900">{startItem}–{endItem}</strong> of{' '}
+            <strong className="text-gray-900">{products.length}</strong> products
+          </span>
+          <div className="flex items-center gap-2">
+            <span className="text-gray-500 mr-1">
+              Page <strong className="text-gray-900">{safePage}</strong> of{' '}
+              <strong className="text-gray-900">{totalPages}</strong>
+            </span>
+            <button
+              type="button"
+              onClick={() => setCurrentPage(Math.max(1, safePage - 1))}
+              disabled={safePage <= 1}
+              className="px-3 py-1.5 rounded-lg border border-gray-200 bg-white font-semibold text-gray-700 hover:bg-gray-50 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer transition-colors"
+            >
+              Prev
+            </button>
+            <button
+              type="button"
+              onClick={() => setCurrentPage(Math.min(totalPages, safePage + 1))}
+              disabled={safePage >= totalPages}
+              className="px-3 py-1.5 rounded-lg border border-gray-200 bg-white font-semibold text-gray-700 hover:bg-gray-50 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer transition-colors"
+            >
+              Next
+            </button>
+          </div>
+        </div>
+      )}
 
       {/* ── 4. STICKY BULK ACTIONS FLOATING BAR ────────────────────── */}
       <BulkActionBar

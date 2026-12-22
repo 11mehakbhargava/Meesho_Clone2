@@ -48,6 +48,21 @@ import {
   requestDropshipperWithdrawal
 } from '../../controllers/dropshipper/dropshipperSettlement.controller.js';
 import {
+  listActivePlansAndTopUps,
+  createPlanOrder,
+  verifyAndActivatePlan,
+  createTopUpOrder,
+  verifyAndActivateTopUp,
+  getMyShop,
+  createMyShop,
+  updateMyShop,
+  listShopProducts,
+  addShopProduct,
+  updateShopProduct,
+  deleteShopProduct,
+  getWithdrawalCommissionPreview
+} from '../../controllers/dropshipper/dropshipperPlans.controller.js';
+import {
   getDropshipperRotData,
   updateDropshipperRotPlan,
   submitRotDispute
@@ -132,9 +147,24 @@ router.post('/margin-config/save', requireBodyOwner, saveDropshipperMarginConfig
 router.delete('/margin-config/:firebaseUid', requireParamOwner, resetDropshipperMarginConfig);
 
 // 9. Order Settlement & Logistics Tracking Endpoints (Database Integrated)
+router.get('/settlements/commission-preview', getWithdrawalCommissionPreview);
 router.get('/settlements/:firebaseUid', requireParamOwner, getDropshipperSettlements);
 router.post('/settlements/claim', requireBodyOwner, submitSettlementClaim);
 router.post('/settlements/withdraw', requireBodyOwner, requestDropshipperWithdrawal);
+
+// 9.1 Dropshipper Plans, Top-Ups & Hosted Shop Endpoints
+router.get('/plans', listActivePlansAndTopUps);
+router.post('/plans/create-order', createPlanOrder);
+router.post('/plans/verify-and-activate', verifyAndActivatePlan);
+router.post('/top-ups/create-order', createTopUpOrder);
+router.post('/top-ups/verify-and-activate', verifyAndActivateTopUp);
+router.get('/shop', getMyShop);
+router.post('/shop', createMyShop);
+router.put('/shop', updateMyShop);
+router.get('/shop/products', listShopProducts);
+router.post('/shop/products', addShopProduct);
+router.put('/shop/products/:id', updateShopProduct);
+router.delete('/shop/products/:id', deleteShopProduct);
 
 // 10. ROT Liability & Return Protection Plan Endpoints (Database Integrated)
 router.get('/rot/:firebaseUid', requireParamOwner, getDropshipperRotData);

@@ -230,6 +230,7 @@ export function RaiseATicket({ onNavigate, onBack }) {
             <button
               type="button"
               onClick={() => (onBack ? onBack() : onNavigate && onNavigate('support'))}
+              aria-label="Go back"
               className="hover:bg-slate-200/60 transition-colors p-2 rounded-full active:scale-95 duration-200 cursor-pointer text-[#FF3F6C]"
             >
               <span className="material-symbols-outlined text-xl">arrow_back</span>
@@ -368,7 +369,7 @@ export function RaiseATicket({ onNavigate, onBack }) {
                     type="text"
                     value={orderId}
                     onChange={(e) => setOrderId(e.target.value)}
-                    placeholder="e.g. #ME-88291029 or AWB-9912048"
+                    placeholder="e.g. #MS-88291029 or AWB-9912048"
                     className="w-full bg-slate-50 border border-slate-200 rounded-2xl px-5 py-3.5 text-xs sm:text-sm text-slate-800 outline-none focus:ring-2 focus:ring-[#b90041]"
                   />
                 </div>

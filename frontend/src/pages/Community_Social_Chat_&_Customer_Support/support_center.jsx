@@ -374,6 +374,7 @@ export function SupportCenter({ onNavigate }) {
             <button
               type="button"
               onClick={() => onNavigate && onNavigate('home')}
+              aria-label="Go back"
               className="hover:bg-slate-200/60 transition-colors p-2 rounded-full active:scale-95 duration-200 cursor-pointer text-[#FF3F6C]"
             >
               <span className="material-symbols-outlined text-xl">arrow_back</span>
@@ -382,7 +383,7 @@ export function SupportCenter({ onNavigate }) {
               <h1 className="font-bold text-2xl tracking-tight text-slate-900 leading-none">
                 Support Center
               </h1>
-              <p className="text-[10px] text-slate-400 font-medium mt-0.5">24x7 Reseller & Order Helpdesk</p>
+              <p className="text-[10px] text-slate-400 font-medium mt-0.5">24x7 Customer & Order Helpdesk</p>
             </div>
           </div>
 

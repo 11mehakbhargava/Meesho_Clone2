@@ -4,8 +4,8 @@ import { useDispatch } from 'react-redux';
 import { loginSuccess } from '../../redux/userSlice';
 import { signInWithEmailAndPassword, createUserWithEmailAndPassword } from 'firebase/auth';
 import { auth } from '../../utils/firebase';
-import { loginAffiliate } from '../../services/affiliateAuthService';
-import { getAffiliateApp } from '../../services/affiliateSessionStore';
+import { saveAffiliateSession } from '../../services/affiliateAuthService';
+import { clearAffiliateApp, getAffiliateApp } from '../../services/affiliateSessionStore';
 import axios from 'axios';
 import AuthLayout from '../../components/layout/AuthLayout';
 import { Button } from "@/components/ui/button";
@@ -82,33 +82,38 @@ export default function AffiliateLogin() {
       );
 
       const sessionToken = response.data?.token || idToken;
-      if (sessionToken) {
-        localStorage.setItem('mshoppy_affiliate_token', sessionToken);
-      }
 
       const affiliateData = {
         ...response.data.user,
         role: 'AFFILIATE',
+        kycStatus: response.data?.user?.kycStatus || 'NOT_SUBMITTED',
       };
 
-      // Save to Redux & Affiliate Session Storage
+      // Save to Redux & Affiliate Session Storage (single primary auth request — no duplicate /auth/affiliate-login call)
       dispatch(loginSuccess(affiliateData));
-      
-      await loginAffiliate({
-        email: affiliateData.email,
-        fullName: affiliateData.fullName,
-        referralCode: affiliateData.referralCode,
-        idToken: sessionToken
-      }).catch(() => {});
+      saveAffiliateSession({
+        token: sessionToken,
+        user: affiliateData,
+        stats: response.data?.stats || affiliateData.stats,
+      });
+
+      if (affiliateData.kycStatus === 'NOT_SUBMITTED') {
+        clearAffiliateApp();
+      }
 
       const existingKyc = getAffiliateApp();
-      const currentKycStatus = existingKyc?.status || existingKyc?.kycStatus || affiliateData.kycStatus;
+      const currentKycStatus = affiliateData.kycStatus || existingKyc?.status || existingKyc?.kycStatus || 'NOT_SUBMITTED';
 
       if (currentKycStatus === 'Approved' || currentKycStatus === 'APPROVED') {
         navigate(redirectParam || '/affiliate-panel');
-      } else if (currentKycStatus === 'Under Review' || currentKycStatus === 'Pending' || currentKycStatus === 'PENDING') {
-        navigate('/affiliate-kyc-status');
-      } else if (currentKycStatus === 'Rejected' || currentKycStatus === 'REJECTED') {
+      } else if (
+        currentKycStatus === 'Under Review' ||
+        currentKycStatus === 'UNDER_REVIEW' ||
+        currentKycStatus === 'Pending' ||
+        currentKycStatus === 'PENDING' ||
+        currentKycStatus === 'Rejected' ||
+        currentKycStatus === 'REJECTED'
+      ) {
         navigate('/affiliate-kyc-status');
       } else {
         navigate('/affiliate-kyc');

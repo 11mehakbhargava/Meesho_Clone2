@@ -1,4 +1,5 @@
 import { describeWithdrawal } from '../../utils/walletWithdrawal.util.js';
+import { computeWithdrawalCommission } from '../../utils/dropshipperMonetization.util.js';
 import prisma from '../../config/prisma.js';
 import { sendSupportTicketActivityEmail } from '../../services/dropshipperEmail.service.js';
 import { resolveTargetUserId } from '../../middlewares/ownership.middleware.js';
@@ -588,6 +589,25 @@ export const requestDropshipperWithdrawal = async (req, res) => {
         });
       }
 
+      const activeSubscription = typeof tx.dropshipperSubscription?.findFirst === 'function'
+        ? await tx.dropshipperSubscription.findFirst({
+            where: { userId: firebaseUid, status: 'ACTIVE', endAt: { gt: new Date() } },
+            orderBy: { endAt: 'desc' },
+          })
+        : null;
+
+      const settingsConfig = typeof tx.platformSettingsConfig?.findUnique === 'function'
+        ? await tx.platformSettingsConfig.findUnique({ where: { id: 'default' } })
+        : null;
+
+      const commission = computeWithdrawalCommission({
+        grossAmount: withdrawAmount,
+        activeSubscription,
+        globalDefaultPct: settingsConfig?.dropshipperWithdrawalCommissionPct ?? 5,
+      });
+
+      const commissionNote = `Gross: ₹${commission.grossAmount.toFixed(2)} | Fee (${commission.commissionPct}% ${commission.source}): ₹${commission.commissionAmount.toFixed(2)} | Net: ₹${commission.netPayoutAmount.toFixed(2)}`;
+
       const txRecord = await tx.walletTransaction.create({
         data: {
           walletId: wallet.id,
@@ -595,11 +615,26 @@ export const requestDropshipperWithdrawal = async (req, res) => {
           type: 'debit',
           withdrawalStatus: 'PENDING',
           withdrawalFromBalance: true,
-          description: bankDesc
+          description: `${bankDesc} | ${commissionNote}`
         }
       });
 
-      return { updatedWallet, txRecord };
+      if (typeof tx.platformCommissionLedger?.create === 'function') {
+        await tx.platformCommissionLedger.create({
+          data: {
+            userId: firebaseUid,
+            walletTransactionId: txRecord.id,
+            grossWithdrawalAmount: commission.grossAmount,
+            commissionPct: commission.commissionPct,
+            commissionAmount: commission.commissionAmount,
+            netPayoutAmount: commission.netPayoutAmount,
+            source: commission.source,
+            planName: commission.planName,
+          }
+        });
+      }
+
+      return { updatedWallet, txRecord, commission };
     }, { isolationLevel: 'Serializable' });
 
     return res.status(200).json({
@@ -608,6 +643,10 @@ export const requestDropshipperWithdrawal = async (req, res) => {
       status: 'PENDING',
       utrNumber: null,
       amount: withdrawAmount,
+      commissionPct: result.commission.commissionPct,
+      commissionAmount: result.commission.commissionAmount,
+      netPayoutAmount: result.commission.netPayoutAmount,
+      commissionSource: result.commission.source,
       newBalance: result.updatedWallet.balance,
       bankAccount: `${bank.bankName || 'Bank'} ${maskedAcc}`,
       beneficiary: bank.accountHolderName || user.fullName,

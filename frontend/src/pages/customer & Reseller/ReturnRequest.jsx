@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { useLocation } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { useSelector } from 'react-redux';
 import { auth } from '../../utils/firebase';
 import AppBottomNav from '../../components/AppBottomNav';
@@ -40,6 +40,7 @@ const RETURN_REASONS = [
 
 export default function ReturnRequest({ onNavigate, onBack }) {
   const location = useLocation();
+  const navigate = useNavigate();
 
   // Parse query params if any
   const searchParams = new URLSearchParams(location.search);
@@ -51,14 +52,25 @@ export default function ReturnRequest({ onNavigate, onBack }) {
   const deliveredDateParam = searchParams.get('deliveredDate') || '';
 
   const [orderData, setOrderData] = useState(null);
+  const [orderLoading, setOrderLoading] = useState(Boolean(orderIdParam));
 
   useEffect(() => {
-    if (orderIdParam) {
-      getOrderById(orderIdParam).then((ord) => {
-        if (ord) setOrderData(ord);
-      }).catch(() => {});
-    }
+    if (!orderIdParam) return;
+    let active = true;
+    getOrderById(orderIdParam)
+      .then((ord) => {
+        if (active && ord) setOrderData(ord);
+      })
+      .catch(() => {})
+      .finally(() => {
+        if (active) setOrderLoading(false);
+      });
+    return () => {
+      active = false;
+    };
   }, [orderIdParam]);
+
+  const hasOrder = Boolean(orderData?.id || (orderIdParam && (orderLoading || itemParam)));
 
   const displayItemName = orderData?.productName || orderData?.items?.[0]?.product?.title || itemParam || 'Ordered Item';
   const displayImage = orderData?.image || orderData?.items?.[0]?.product?.images?.[0] || imageParam || '';
@@ -350,6 +362,63 @@ export default function ReturnRequest({ onNavigate, onBack }) {
     }
   };
 
+  if (!hasOrder) {
+    const handleGoToOrders = () => {
+      if (onNavigate) onNavigate('/orders');
+      else navigate('/orders');
+    };
+
+    return (
+      <div className="bg-[#f8f9fb] min-h-screen text-[#191c1e] font-['Inter',sans-serif] pb-28 antialiased flex flex-col">
+        <header className="sticky top-0 z-40 bg-white/95 backdrop-blur-md border-b border-slate-100 shadow-sm">
+          <div className="max-w-3xl mx-auto px-3 sm:px-4 py-2.5 sm:py-4 flex items-center justify-between">
+            <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
+              <button
+                type="button"
+                onClick={() => {
+                  if (onBack) onBack();
+                  else handleGoToOrders();
+                }}
+                className="w-8 h-8 sm:w-9 sm:h-9 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-700 flex items-center justify-center cursor-pointer transition-colors shrink-0"
+                aria-label="Back"
+              >
+                <svg className="w-4 h-4 sm:w-5 sm:h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.5" d="M15 19l-7-7 7-7" />
+                </svg>
+              </button>
+              <h1 className="text-sm sm:text-lg md:text-xl font-black text-slate-900 truncate">
+                Return &amp; Exchange
+              </h1>
+            </div>
+          </div>
+        </header>
+
+        <main className="flex-1 flex items-center justify-center px-4 py-12">
+          <div className="bg-white rounded-3xl p-8 sm:p-10 max-w-md w-full text-center border border-slate-100 shadow-sm space-y-4">
+            <div className="w-16 h-16 rounded-2xl bg-pink-50 text-[#9f0038] flex items-center justify-center mx-auto">
+              <span className="material-symbols-outlined text-3xl">inventory_2</span>
+            </div>
+            <div className="space-y-1.5">
+              <h2 className="text-lg sm:text-xl font-black text-slate-900">No Order Selected</h2>
+              <p className="text-xs sm:text-sm text-slate-500 leading-relaxed">
+                Please select a delivered order from My Orders to request a return or exchange.
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={handleGoToOrders}
+              className="w-full py-3.5 px-5 bg-gradient-to-r from-[#9f0038] to-[#e11d48] text-white font-black text-xs sm:text-sm rounded-2xl shadow-lg shadow-pink-500/25 active:scale-[0.98] transition-all cursor-pointer uppercase tracking-wide"
+            >
+              Go to My Orders
+            </button>
+          </div>
+        </main>
+
+        <AppBottomNav activeNav="orders" onNavigate={onNavigate} role="customer" />
+      </div>
+    );
+  }
+
   return (
     <div className="bg-[#f8f9fb] min-h-screen text-[#191c1e] font-['Inter',sans-serif] pb-52 sm:pb-36 antialiased w-full max-w-full overflow-x-hidden">
       {/* Toast Alert */}
@@ -493,7 +562,7 @@ export default function ReturnRequest({ onNavigate, onBack }) {
                   <div className="min-w-0">
                     <h4 className="font-black text-xs sm:text-sm text-slate-900">Return &amp; Get 100% Refund</h4>
                     <p className="text-[11px] text-slate-500 mt-0.5 leading-relaxed">
-                      Rider will pick up item from your doorstep &amp; ₹{priceParam} will be credited to UPI/Bank.
+                      Rider will pick up item from your doorstep &amp; ₹{displayPrice} will be credited to UPI/Bank.
                     </p>
                   </div>
                 </button>
@@ -847,7 +916,7 @@ export default function ReturnRequest({ onNavigate, onBack }) {
             {actionType === 'return' ? (
               <section className="bg-white p-3.5 sm:p-5 rounded-2xl sm:rounded-3xl shadow-sm border border-slate-100 space-y-3 sm:space-y-4">
                 <div>
-                  <h3 className="font-black text-xs sm:text-sm text-slate-900">Where should we send your ₹{priceParam} refund?</h3>
+                  <h3 className="font-black text-xs sm:text-sm text-slate-900">Where should we send your ₹{displayPrice} refund?</h3>
                   <p className="text-[11px] text-slate-500 mt-0.5 leading-snug">
                     Refund is initiated automatically the moment delivery rider picks up the product.
                   </p>
@@ -1000,11 +1069,11 @@ export default function ReturnRequest({ onNavigate, onBack }) {
                 <div className="bg-slate-50 p-3 sm:p-4 rounded-xl sm:rounded-2xl border border-slate-200 space-y-2 text-xs">
                   <div className="flex justify-between">
                     <span className="text-slate-500">Current Item:</span>
-                    <strong className="text-slate-800">{sizeParam} (₹{priceParam})</strong>
+                    <strong className="text-slate-800">{displaySize} (₹{displayPrice})</strong>
                   </div>
                   <div className="flex justify-between">
                     <span className="text-slate-500">Requested Replacement:</span>
-                    <strong className="text-emerald-700">Size: {selectedExchangeSize} (₹{priceParam})</strong>
+                    <strong className="text-emerald-700">Size: {selectedExchangeSize} (₹{displayPrice})</strong>
                   </div>
                   <div className="flex justify-between pt-2 border-t border-slate-200 text-xs sm:text-sm">
                     <span className="font-bold text-slate-700">Total Price Difference:</span>
@@ -1129,7 +1198,7 @@ export default function ReturnRequest({ onNavigate, onBack }) {
               {actionType === 'return' ? (
                 <div className="flex justify-between items-center text-xs sm:text-sm font-black pt-2.5 border-t border-rose-200/90 text-slate-900">
                   <span>Net Refund to be Credited:</span>
-                  <span className="text-[#9f0038] text-base sm:text-lg font-black">₹{priceParam}.00</span>
+                  <span className="text-[#9f0038] text-base sm:text-lg font-black">₹{displayPrice}.00</span>
                 </div>
               ) : (
                 <div className="flex justify-between items-center text-xs sm:text-sm font-black pt-2.5 border-t border-rose-200/90 text-slate-900">

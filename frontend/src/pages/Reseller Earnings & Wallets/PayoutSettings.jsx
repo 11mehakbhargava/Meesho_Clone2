@@ -165,7 +165,7 @@ export default function PayoutSettings() {
           </div>
           <div className="flex items-center gap-3">
             <span 
-              onClick={() => alert("Payouts are processed automatically every Wednesday.")}
+              onClick={() => alert("Payouts are processed automatically within T+7 Business Days.")}
               className="material-symbols-outlined text-[#191C1E] cursor-pointer text-2xl"
             >
               help_outline
@@ -283,7 +283,7 @@ export default function PayoutSettings() {
               className="bg-surface-container-low rounded-2xl p-4 flex items-center justify-center gap-2 border-2 border-dashed border-outline-variant/60 hover:bg-surface-container-high transition-colors cursor-pointer text-on-surface-variant font-bold text-xs"
             >
               <span className="material-symbols-outlined text-base">add</span>
-              Link Another UPI ID
+              {upiList.length === 0 ? 'Link UPI ID' : 'Link Another UPI ID'}
             </button>
           </div>
         </section>
@@ -310,7 +310,7 @@ export default function PayoutSettings() {
                 Withdrawal Schedule
               </h3>
               <p className="text-on-secondary-fixed-variant text-sm mt-1">
-                Payouts are processed <span className="font-bold">Weekly on Mondays</span> directly to your primary account.
+                Payouts are processed within <span className="font-bold">T+7 Business Days</span> directly to your primary account.
               </p>
             </div>
           </div>

@@ -703,7 +703,7 @@ export default function AffiliateKycStatus({ onNavigate }) {
                 </div>
                 <div className="flex justify-between items-center py-1">
                   <span className="text-slate-400">Payout Cycle:</span>
-                  <span className="font-bold text-amber-300">Every Tuesday (Automated)</span>
+                  <span className="font-bold text-amber-300">T+7 Business Days (Automated)</span>
                 </div>
               </div>
             </div>
@@ -731,7 +731,7 @@ export default function AffiliateKycStatus({ onNavigate }) {
               },
               {
                 q: 'How and when are affiliate commissions paid out?',
-                a: 'Commissions are calculated on delivered, non-returned customer orders and automatically deposited to your verified bank account every Tuesday.',
+                a: 'Commissions are calculated on delivered, non-returned customer orders and automatically deposited to your verified bank account within T+7 Business Days.',
               },
               {
                 q: 'What should I do if my KYC is rejected or marked "Action Needed"?',

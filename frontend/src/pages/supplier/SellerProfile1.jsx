@@ -2,7 +2,12 @@ import { useState, useEffect, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import DashboardLayout from '../../components/layout/DashboardLayout';
 import LogoutConfirmDialog from '../../components/ui/LogoutConfirmDialog';
-import supplierApiService, { clearAuthSession, getCurrentSupplier } from '../../services/supplierApiService';
+import supplierApiService, {
+  clearAuthSession,
+  getCurrentSupplier,
+  buildDefaultStoreName,
+  formatStoreDisplayName,
+} from '../../services/supplierApiService';
 import { auth } from '../../utils/firebase';
 import { signOut } from 'firebase/auth';
 import { toast } from 'sonner';
@@ -28,6 +33,7 @@ export default function SellerProfile1({ onNavigate, embedded = false, onNavigat
   const [saving, setSaving] = useState(false);
   const [activeSubTab, setActiveSubTab] = useState('general'); // 'general' | 'bank' | 'gst'
   const [profile, setProfile] = useState(() => getCurrentSupplier() || null);
+  const [kycStatus, setKycStatus] = useState('');
   const [showLogoutConfirm, setShowLogoutConfirm] = useState(false);
 
   // Editable Form States
@@ -99,39 +105,45 @@ export default function SellerProfile1({ onNavigate, embedded = false, onNavigat
     try {
       if (!isRefresh) setLoading(true);
 
-      const res = await supplierApiService.fetchSupplierProfile().catch(() => null);
+      const [res, kycRes] = await Promise.all([
+        supplierApiService.fetchSupplierProfile({ forceRefresh: isRefresh }).catch(() => null),
+        supplierApiService.fetchSupplierKyc().catch(() => null),
+      ]);
       const supplier = res || getCurrentSupplier() || {};
 
       setProfile(supplier);
+      const resolvedKycStatus = (
+        kycRes?.status ||
+        kycRes?.kyc?.status ||
+        supplier?.kycStatus ||
+        (supplier?.tierLabel?.toLowerCase().includes('verified') ? 'APPROVED' : 'NOT_SUBMITTED')
+      ).toUpperCase();
+      setKycStatus(resolvedKycStatus);
 
       setGeneralForm({
-        storeName: supplier.storeName || `${supplier.fullName || supplier.name || 'My'}'s Store`,
+        storeName: formatStoreDisplayName(supplier.storeName) || buildDefaultStoreName(supplier.fullName || supplier.name, 'My'),
         fullName: supplier.fullName || supplier.name || '',
         phone: supplier.phone || '',
         email: supplier.email || '',
-        address: supplier.address || 'Industrial Area Phase 2',
-        city: supplier.city || 'Surat',
-        state: supplier.state || 'Gujarat',
-        pincode: supplier.pincode || '395002',
+        address: supplier.address || '',
+        city: supplier.city || '',
+        state: supplier.state || '',
+        pincode: supplier.pincode || '',
       });
 
-      if (supplier.bankDetails) {
-        setBankForm({
-          accountHolder: supplier.bankDetails.accountHolder || supplier.fullName || '',
-          bankName: supplier.bankDetails.bankName || 'HDFC Bank',
-          accountNumber: supplier.bankDetails.accountNumber || '•••• •••• 4912',
-          ifsc: supplier.bankDetails.ifsc || 'HDFC0001234',
-          upiId: supplier.bankDetails.upiId || `${supplier.phone || 'supplier'}@upi`,
-        });
-      }
+      setBankForm({
+        accountHolder: supplier.bankDetails?.accountHolder || '',
+        bankName: supplier.bankDetails?.bankName || '',
+        accountNumber: supplier.bankDetails?.accountNumber || '',
+        ifsc: supplier.bankDetails?.ifsc || '',
+        upiId: supplier.bankDetails?.upiId || '',
+      });
 
-      if (supplier.gstDetails) {
-        setGstForm({
-          gstin: supplier.gstDetails.gstin || '29ABCDE1234F1Z5',
-          pan: supplier.gstDetails.pan || 'ABCDE1234F',
-          registeredState: supplier.gstDetails.registeredState || 'Gujarat',
-        });
-      }
+      setGstForm({
+        gstin: supplier.gstDetails?.gstin || supplier.gstin || '',
+        pan: supplier.gstDetails?.pan || supplier.pan || '',
+        registeredState: supplier.gstDetails?.registeredState || '',
+      });
 
       if (isRefresh) {
         toast.success('Supplier profile synced');
@@ -209,7 +221,13 @@ export default function SellerProfile1({ onNavigate, embedded = false, onNavigat
     }
   };
 
-  const supplierDisplayName = profile?.storeName || profile?.fullName || profile?.name || 'Verified Supplier';
+  const supplierDisplayName = profile?.storeName || profile?.fullName || profile?.name || 'Supplier Store';
+  const effectiveKycStatus = (
+    kycStatus ||
+    profile?.kycStatus ||
+    (profile?.tierLabel?.toLowerCase().includes('verified') ? 'APPROVED' : 'NOT_SUBMITTED')
+  ).toUpperCase();
+  const isVerifiedSupplier = effectiveKycStatus === 'APPROVED';
 
   const mainContent = (
     <div className="space-y-6 max-w-5xl mx-auto pb-12">
@@ -224,10 +242,12 @@ export default function SellerProfile1({ onNavigate, embedded = false, onNavigat
                 <h1 className="text-xl sm:text-2xl font-black text-slate-900 tracking-tight">
                   {supplierDisplayName}
                 </h1>
-                <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700 text-[10px] font-bold border border-emerald-200">
-                  <ShieldCheck className="w-3 h-3 text-emerald-600" />
-                  Verified Supplier
-                </span>
+                {isVerifiedSupplier && (
+                  <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700 text-[10px] font-bold border border-emerald-200">
+                    <ShieldCheck className="w-3 h-3 text-emerald-600" />
+                    Verified Supplier
+                  </span>
+                )}
               </div>
               <p className="text-xs text-slate-500 mt-1 flex flex-wrap items-center gap-3">
                 {profile?.email && <span>📧 {profile.email}</span>}
@@ -440,7 +460,7 @@ export default function SellerProfile1({ onNavigate, embedded = false, onNavigat
                 <label className="text-xs font-bold text-slate-800 block mb-1">Instant Payout UPI ID</label>
                 <input
                   type="text"
-                  placeholder="e.g. supplier@okhdfcbank"
+                  placeholder="Enter UPI ID"
                   value={bankForm.upiId}
                   onChange={(e) => setBankForm({ ...bankForm, upiId: e.target.value })}
                   className="w-full h-11 px-4 text-xs font-medium rounded-2xl border border-slate-200 focus:border-[#d82a62] outline-none"
@@ -471,7 +491,7 @@ export default function SellerProfile1({ onNavigate, embedded = false, onNavigat
                 <label className="text-xs font-bold text-slate-800 block mb-1">15-Digit GSTIN Number</label>
                 <input
                   type="text"
-                  placeholder="e.g. 29ABCDE1234F1Z5"
+                  placeholder="Enter GSTIN"
                   value={gstForm.gstin}
                   onChange={(e) => setGstForm({ ...gstForm, gstin: e.target.value.toUpperCase() })}
                   className="w-full h-11 px-4 text-xs font-mono font-bold rounded-2xl border border-slate-200 focus:border-[#d82a62] outline-none uppercase"
@@ -483,7 +503,7 @@ export default function SellerProfile1({ onNavigate, embedded = false, onNavigat
                 <label className="text-xs font-bold text-slate-800 block mb-1">PAN Card Number</label>
                 <input
                   type="text"
-                  placeholder="e.g. ABCDE1234F"
+                  placeholder="Enter PAN"
                   value={gstForm.pan}
                   onChange={(e) => setGstForm({ ...gstForm, pan: e.target.value.toUpperCase() })}
                   className="w-full h-11 px-4 text-xs font-mono font-bold rounded-2xl border border-slate-200 focus:border-[#d82a62] outline-none uppercase"

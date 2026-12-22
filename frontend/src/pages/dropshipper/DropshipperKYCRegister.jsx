@@ -15,57 +15,35 @@ export default function DropshipperKYCRegister({ onNavigate = () => {}, onBack }
   const [isSubmitted, setIsSubmitted] = useState(false);
   const [applicationId, setApplicationId] = useState('');
 
-  // Sample in-memory application for status tracker preview (resets on refresh)
-  const SAMPLE_APPLICATION = {
-    id: 'DSP-KYC-9421',
-    brandName: 'Aura Trends Luxe',
-    proprietorName: 'Sarah James',
-    phone: '+91 98765 43210',
-    email: 'sarah.james@auratrends.in',
-    storeUrl: 'https://auratrends.shop',
-    platform: 'Shopify',
-    panNumber: 'ABCDE1234F',
-    aadhaarNumber: '4829 1920 3810',
-    businessRegType: 'gstin',
-    gstin: '29ABCDE1234F1Z5',
-    msmeNumber: 'UDYAM-KR-03-0019482',
-    bankName: 'HDFC Bank',
-    accountNumber: '50100482910291',
-    ifscCode: 'HDFC0001248',
-    upiId: 'sarahjames@okaxis',
-    submittedAt: 'Today, 02:45 PM',
-    status: 'Under Review',
-  };
-
-  const [existingApp, setExistingApp] = useState(() => getDropshipperApp() || SAMPLE_APPLICATION);
+  const [existingApp, setExistingApp] = useState(() => getDropshipperApp() || null);
   const [showStatusTracker, setShowStatusTracker] = useState(false);
 
   // Step 1: Store & Business Details
   const [formData, setFormData] = useState({
-    proprietorName: 'Sarah James',
-    email: 'sarah.james@auratrends.in',
-    phone: '+91 98765 43210',
-    brandName: 'Aura Trends Luxe',
-    storeUrl: 'https://auratrends.shop',
+    proprietorName: '',
+    email: '',
+    phone: '',
+    brandName: '',
+    storeUrl: '',
     platform: 'Shopify',
     expectedOrders: '50 - 200 orders/month',
-    niche: ['Women Western Wear', 'Ethnic Sarees & Kurtis'],
+    niche: [],
 
     // Step 2: KYC & Identification
     businessType: 'Individual Dropshipper',
-    panNumber: 'ABCDE1234F',
-    aadhaarNumber: '4829 1920 3810',
+    panNumber: '',
+    aadhaarNumber: '',
     businessRegType: 'gstin', // 'gstin' | 'msme'
-    gstin: '29ABCDE1234F1Z5',
-    msmeNumber: 'UDYAM-KR-03-0019482',
+    gstin: '',
+    msmeNumber: '',
 
     // Step 3: Bank & UPI Payouts
-    accountHolder: 'Sarah James',
-    bankName: 'HDFC Bank',
-    accountNumber: '50100482910291',
-    confirmAccountNumber: '50100482910291',
-    ifscCode: 'HDFC0001248',
-    upiId: 'sarahjames@okaxis',
+    accountHolder: '',
+    bankName: '',
+    accountNumber: '',
+    confirmAccountNumber: '',
+    ifscCode: '',
+    upiId: '',
 
     // Step 4: Terms
     agreedTerms: false,
@@ -73,24 +51,9 @@ export default function DropshipperKYCRegister({ onNavigate = () => {}, onBack }
   });
 
   // Uploaded Document Proofs
-  const [panFile, setPanFile] = useState({
-    name: 'sarah_james_pan_card.jpg',
-    size: '1.8 MB',
-    type: 'image/jpeg',
-    previewUrl: 'https://images.unsplash.com/photo-1554224155-8d04cb21cd6c?w=600&auto=format&fit=crop&q=80',
-  });
-  const [aadhaarFile, setAadhaarFile] = useState({
-    name: 'sarah_aadhaar_front_back.pdf',
-    size: '2.4 MB',
-    type: 'application/pdf',
-    previewUrl: 'https://images.unsplash.com/photo-1586281380349-632531db7ed4?w=600&auto=format&fit=crop&q=80',
-  });
-  const [businessRegFile, setBusinessRegFile] = useState({
-    name: 'gst_registration_reg06.pdf',
-    size: '2.1 MB',
-    type: 'application/pdf',
-    previewUrl: 'https://images.unsplash.com/photo-1568667256549-094345857637?w=600&auto=format&fit=crop&q=80',
-  });
+  const [panFile, setPanFile] = useState(null);
+  const [aadhaarFile, setAadhaarFile] = useState(null);
+  const [businessRegFile, setBusinessRegFile] = useState(null);
 
   const panInputRef = useRef(null);
   const aadhaarInputRef = useRef(null);
@@ -283,24 +246,6 @@ export default function DropshipperKYCRegister({ onNavigate = () => {}, onBack }
 
   const handleRegTypeSwitch = (type) => {
     handleInputChange('businessRegType', type);
-    // If user has default sample proof, auto-swap the placeholder proof name cleanly
-    if (businessRegFile && (businessRegFile.name.includes('gst_') || businessRegFile.name.includes('udyam_'))) {
-      if (type === 'gstin') {
-        setBusinessRegFile({
-          name: 'gst_registration_reg06.pdf',
-          size: '2.1 MB',
-          type: 'application/pdf',
-          previewUrl: 'https://images.unsplash.com/photo-1568667256549-094345857637?w=600&auto=format&fit=crop&q=80',
-        });
-      } else {
-        setBusinessRegFile({
-          name: 'udyam_registration_certificate.pdf',
-          size: '1.9 MB',
-          type: 'application/pdf',
-          previewUrl: 'https://images.unsplash.com/photo-1450133064473-71024230f91b?w=600&auto=format&fit=crop&q=80',
-        });
-      }
-    }
   };
 
   const handleBusinessRegUpload = async (e) => {
@@ -832,13 +777,13 @@ export default function DropshipperKYCRegister({ onNavigate = () => {}, onBack }
                 <div className="flex justify-between">
                   <span className="text-slate-500">PAN Number:</span>
                   <span className="font-mono font-bold text-slate-800">
-                    ••••••{existingApp.panNumber ? existingApp.panNumber.slice(-4) : '34F'}
+                    {existingApp.panNumber ? `••••••${existingApp.panNumber.slice(-4)}` : 'Not Provided'}
                   </span>
                 </div>
                 <div className="flex justify-between">
                   <span className="text-slate-500">Aadhaar Card:</span>
                   <span className="font-mono font-bold text-slate-800">
-                    •••• •••• {existingApp.aadhaarNumber ? existingApp.aadhaarNumber.slice(-4) : '3810'}
+                    {existingApp.aadhaarNumber ? `•••• •••• ${existingApp.aadhaarNumber.slice(-4)}` : 'Not Provided'}
                   </span>
                 </div>
                 <div className="flex justify-between">
@@ -847,19 +792,21 @@ export default function DropshipperKYCRegister({ onNavigate = () => {}, onBack }
                   </span>
                   <span className="font-mono font-bold text-slate-800">
                     {existingApp.businessRegType === 'msme'
-                      ? (existingApp.msmeNumber || 'UDYAM-KR-03-0019482')
-                      : (existingApp.gstin || '29ABCDE1234F1Z5')}
+                      ? (existingApp.msmeNumber || 'Not Provided')
+                      : (existingApp.gstin || 'Not Provided')}
                   </span>
                 </div>
                 <div className="flex justify-between">
                   <span className="text-slate-500">Payout Bank:</span>
                   <span className="font-bold text-slate-800">
-                    {existingApp.bankName} (••••{existingApp.accountNumber ? existingApp.accountNumber.slice(-4) : '0291'})
+                    {existingApp.bankName
+                      ? `${existingApp.bankName}${existingApp.accountNumber ? ` (••••${existingApp.accountNumber.slice(-4)})` : ''}`
+                      : 'Not Provided'}
                   </span>
                 </div>
                 <div className="flex justify-between">
                   <span className="text-slate-500">Settlement UPI:</span>
-                  <span className="font-mono font-bold text-emerald-700">{existingApp.upiId}</span>
+                  <span className="font-mono font-bold text-emerald-700">{existingApp.upiId || 'Not Provided'}</span>
                 </div>
               </div>
             </div>
@@ -948,7 +895,7 @@ export default function DropshipperKYCRegister({ onNavigate = () => {}, onBack }
                   Dropshipper Onboarding &amp; KYC
                 </h1>
                 <span className="bg-rose-50 text-[#b90041] border border-rose-200/60 text-[9px] sm:text-xs font-bold px-2 py-0.5 rounded-full shrink-0">
-                  Reseller B2B
+                  Dropshipper B2B
                 </span>
               </div>
               <p className="text-[11px] text-slate-500 font-medium hidden xs:block">
@@ -958,15 +905,37 @@ export default function DropshipperKYCRegister({ onNavigate = () => {}, onBack }
           </div>
 
           <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
-            <button
-              type="button"
-              onClick={() => setShowStatusTracker(true)}
-              className="text-[10px] sm:text-[11px] font-bold text-rose-700 bg-rose-50 border border-rose-200/80 px-2 sm:px-2.5 py-1 rounded-lg hover:bg-rose-100 transition-colors cursor-pointer flex items-center gap-1"
-              title="Preview KYC Status Screen"
-            >
-              <span className="material-symbols-outlined text-xs">fact_check</span>
-              <span className="hidden xs:inline">Status View</span>
-            </button>
+            {import.meta.env.DEV && (
+              <button
+                type="button"
+                onClick={() => {
+                  if (!existingApp) {
+                    setExistingApp({
+                      id: 'DEV-PREVIEW',
+                      brandName: formData.brandName || 'Preview Store',
+                      proprietorName: formData.proprietorName || 'Preview Applicant',
+                      storeUrl: formData.storeUrl || 'https://example.com',
+                      platform: formData.platform || 'Shopify',
+                      panNumber: formData.panNumber || '',
+                      aadhaarNumber: formData.aadhaarNumber || '',
+                      businessRegType: formData.businessRegType || 'gstin',
+                      gstin: formData.gstin || '',
+                      msmeNumber: formData.msmeNumber || '',
+                      bankName: formData.bankName || '',
+                      accountNumber: formData.accountNumber || '',
+                      upiId: formData.upiId || '',
+                      status: 'Under Review',
+                    });
+                  }
+                  setShowStatusTracker(true);
+                }}
+                className="text-[10px] sm:text-[11px] font-bold text-rose-700 bg-rose-50 border border-rose-200/80 px-2 sm:px-2.5 py-1 rounded-lg hover:bg-rose-100 transition-colors cursor-pointer flex items-center gap-1"
+                title="Preview KYC Status Screen"
+              >
+                <span className="material-symbols-outlined text-xs">fact_check</span>
+                <span className="hidden xs:inline">Status View</span>
+              </button>
+            )}
             <span className="text-[10px] sm:text-xs font-bold text-slate-600 bg-slate-100 px-2 sm:px-2.5 py-1 rounded-lg shrink-0">
               <span className="inline sm:hidden">{currentStep}/4</span>
               <span className="hidden sm:inline">Step {currentStep} of 4</span>
@@ -1055,7 +1024,7 @@ export default function DropshipperKYCRegister({ onNavigate = () => {}, onBack }
                     type="text"
                     value={formData.brandName}
                     onChange={(e) => handleInputChange('brandName', e.target.value)}
-                    placeholder="e.g. Aura Trends Luxe"
+                    placeholder="e.g. Your Store Name"
                     className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5 text-xs font-semibold text-slate-900 focus:bg-white focus:ring-2 focus:ring-[#b90041]/20 focus:border-[#b90041] outline-none transition-all"
                   />
                 </div>

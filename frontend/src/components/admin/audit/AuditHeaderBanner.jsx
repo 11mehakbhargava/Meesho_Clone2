@@ -8,7 +8,7 @@ export default function AuditHeaderBanner({
 }) {
   const totalCount = logs.length;
   const staffLogsCount = logs.filter((l) => l.targetType === 'STAFF').length;
-  const productLogsCount = logs.filter((l) => l.targetType === 'PRODUCT').length;
+  const productLogsCount = logs.filter((l) => l.targetType === 'PRODUCT' || l.targetType === 'CATALOG' || l.targetType === 'CATEGORY').length;
   const settingsLogsCount = logs.filter((l) => l.targetType === 'SETTINGS' || l.targetType === 'BROADCAST').length;
 
   return (

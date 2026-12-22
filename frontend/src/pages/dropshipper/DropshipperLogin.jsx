@@ -227,6 +227,7 @@ export default function DropshipperLogin() {
           placeholder="••••••••" 
           value={loginPassword}
           onChange={(e) => setLoginPassword(e.target.value)}
+          autoComplete="current-password"
           required 
           className="h-12 px-4 text-base rounded-xl focus-visible:ring-[#b7004d]/30"
         />

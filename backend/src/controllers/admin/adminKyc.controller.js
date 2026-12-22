@@ -62,6 +62,7 @@ import { logAdminAction } from '../../utils/auditLogger.js';
 import { sendDropshipperKycStatusEmail } from '../../services/dropshipperEmail.service.js';
 import { sendKycStatusPush } from '../../services/fcm.service.js';
 import { requireAuthenticatedUser, ensureAuthenticatedProfile } from '../../middlewares/ownership.middleware.js';
+import { resolveAffiliateKycRecord } from '../../utils/affiliateKyc.util.js';
 
 /**
  * 1. GET ALL KYC APPLICATIONS (With Filters & Search)
@@ -535,6 +536,14 @@ export const getAffiliateKycStatus = async (req, res) => {
       include: { user: true }
     });
 
+    if (!application) {
+      application = await resolveAffiliateKycRecord(prisma, req.user, {
+        uid: authUserId,
+        email: req.user?.email,
+        phone: req.user?.phone,
+      });
+    }
+
     if (!application && applicationId) {
       application = await prisma.kYCApplication.findFirst({
         where: {
@@ -551,6 +560,7 @@ export const getAffiliateKycStatus = async (req, res) => {
 
     return res.status(200).json({
       success: true,
+      kycStatus: application?.status || 'NOT_SUBMITTED',
       application: application || null
     });
   } catch (error) {

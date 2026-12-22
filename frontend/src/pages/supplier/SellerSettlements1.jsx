@@ -26,6 +26,7 @@ import {
   Copy,
   Receipt,
   FileText,
+  IndianRupee,
   X,
   XCircle
 } from 'lucide-react';
@@ -152,9 +153,10 @@ export default function SellerSettlements1({ onNavigate, embedded = false, onNav
   };
 
   const bank = financeData?.bankDetails || profile?.bankDetails || {};
+  const hasBankDetails = Boolean(bank?.accountNumber && bank?.ifsc);
   const maskedAcc = bank?.accountNumber
     ? `•••• ${String(bank.accountNumber).slice(-4)}`
-    : 'Not Registered';
+    : 'Bank Account Not Registered';
 
   const maxAvailable = Number(
     financeData?.availableWithdrawable ??
@@ -197,7 +199,7 @@ export default function SellerSettlements1({ onNavigate, embedded = false, onNav
   };
 
   const supplierDisplayName =
-    profile?.storeName || profile?.fullName || profile?.name || 'Verified Supplier';
+    profile?.storeName || profile?.fullName || profile?.name || 'Supplier Store';
 
   const copyToClipboard = (text, label) => {
     if (!text) return;
@@ -221,9 +223,9 @@ export default function SellerSettlements1({ onNavigate, embedded = false, onNav
     const listToExport = filteredSettlements.length > 0 ? filteredSettlements : settlementsList;
     const summary = {
       walletBalance: maxAvailable,
-      bankAccount: bank?.bankName || bank?.accountNumber
-        ? `${bank.bankName || 'Bank'} (A/C: ...${String(bank.accountNumber || '').slice(-4)})`
-        : 'Verified Bank Account',
+      bankAccount: hasBankDetails
+        ? `${bank.bankName || 'Verified Bank Account'} (A/C: ...${String(bank.accountNumber).slice(-4)})`
+        : 'Bank Account Not Registered',
     };
     const count = exportSettlementsToCsv(listToExport, summary);
     toast.success(`Exported ${count} settlement record(s) to CSV spreadsheet!`);
@@ -241,7 +243,7 @@ export default function SellerSettlements1({ onNavigate, embedded = false, onNav
                 <Banknote className="w-3.5 h-3.5 text-pink-300" />
                 <span>Financial Settlements Ledger</span>
                 <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
-                <span className="text-emerald-300 normal-case font-medium text-[11px]">T+2 Automated Cycle</span>
+                <span className="text-emerald-300 normal-case font-medium text-[11px]">T+7 Business Days</span>
               </div>
               <h1 className="text-2xl sm:text-3xl font-black tracking-tight text-white">
                 Settlements & Payouts 💳
@@ -297,7 +299,7 @@ export default function SellerSettlements1({ onNavigate, embedded = false, onNav
               <div className="flex items-center justify-between mb-3">
                 <span className="text-xs font-bold text-slate-500 uppercase tracking-wider">Lifetime Settled</span>
                 <div className="w-9 h-9 rounded-2xl bg-emerald-50 text-emerald-600 flex items-center justify-center font-bold">
-                  ₹
+                  <IndianRupee className="w-4 h-4" />
                 </div>
               </div>
               <div className="text-2xl font-black text-slate-900">
@@ -332,7 +334,7 @@ export default function SellerSettlements1({ onNavigate, embedded = false, onNav
               </div>
               <div className="mt-2 flex items-center gap-1.5 text-[11px] text-slate-500">
                 <span>Cycle:</span>
-                <span className="font-bold text-slate-800">{financeData?.nextPayoutDate || 'Instant / T+2'}</span>
+                <span className="font-bold text-slate-800">{financeData?.nextPayoutDate || 'T+7 Business Days'}</span>
               </div>
             </div>
             <button
@@ -380,7 +382,7 @@ export default function SellerSettlements1({ onNavigate, embedded = false, onNav
             </button>
           </div>
 
-          {/* Card 4: Verified Bank Details */}
+          {/* Card 4: Settlement Account */}
           <div className="p-5 rounded-3xl bg-white border border-slate-200/80 shadow-xs relative overflow-hidden flex flex-col justify-between">
             <div>
               <div className="flex items-center justify-between mb-3">
@@ -390,22 +392,29 @@ export default function SellerSettlements1({ onNavigate, embedded = false, onNav
                 </div>
               </div>
               <div className="text-sm font-black text-slate-900 truncate">
-                {bank?.bankName || 'Verified Bank Account'}
+                {hasBankDetails ? (bank?.bankName || 'Verified Bank Account') : 'Bank Account Not Registered'}
               </div>
               <div className="mt-1 text-xs font-mono text-slate-600">
-                {maskedAcc} {bank?.ifsc ? `• ${bank.ifsc}` : ''}
+                {hasBankDetails ? `${maskedAcc} • ${bank.ifsc}` : 'Add bank account & IFSC in Profile'}
               </div>
-              <div className="mt-2 flex items-center gap-1 text-[11px] text-emerald-600 font-semibold">
-                <ShieldCheck className="w-3.5 h-3.5" />
-                <span>Penny-Drop Verified</span>
-              </div>
+              {hasBankDetails ? (
+                <div className="mt-2 flex items-center gap-1 text-[11px] text-emerald-600 font-semibold">
+                  <ShieldCheck className="w-3.5 h-3.5" />
+                  <span>Penny-Drop Verified</span>
+                </div>
+              ) : (
+                <div className="mt-2 flex items-center gap-1 text-[11px] text-amber-600 font-semibold">
+                  <Clock className="w-3.5 h-3.5" />
+                  <span>Verification Pending Setup</span>
+                </div>
+              )}
             </div>
             <button
               type="button"
               onClick={() => handleNav('/supplier-profile1')}
               className="mt-3 text-left text-[11px] font-bold text-indigo-600 hover:text-indigo-800 transition"
             >
-              Change Bank ➔
+              {hasBankDetails ? 'Change Bank ➔' : 'Register Bank Account ➔'}
             </button>
           </div>
         </div>
@@ -798,10 +807,10 @@ export default function SellerSettlements1({ onNavigate, embedded = false, onNav
           <div className="space-y-1">
             <h4 className="text-sm font-bold text-slate-800 flex items-center gap-2">
               <ShieldCheck className="w-4 h-4 text-emerald-600" />
-              <span>Meesho 0% Commission & Fair Remittance Promise</span>
+              <span>MShoppy 0% Commission &amp; Fair Remittance Promise</span>
             </h4>
             <p className="text-xs text-slate-500 max-w-2xl">
-              Payouts are transferred directly to your bank via NEFT every 7 business days following delivery. In accordance with Section 194-O of the Income Tax Act, 1% TDS is deposited directly to your PAN.
+              Payouts are transferred directly to your bank via NEFT on a T+7 Business Days cycle following delivery. In accordance with Section 194-O of the Income Tax Act, 1% TDS is deposited directly to your PAN.
             </p>
           </div>
           <button
@@ -860,13 +869,21 @@ export default function SellerSettlements1({ onNavigate, embedded = false, onNav
                     <Building className="w-3.5 h-3.5 text-indigo-600" />
                     <span>Destination Bank</span>
                   </span>
-                  <span className="text-[10px] font-bold text-emerald-700 bg-emerald-100/70 px-2 py-0.5 rounded-full">
-                    Verified
+                  <span
+                    className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${
+                      hasBankDetails
+                        ? 'text-emerald-700 bg-emerald-100/70'
+                        : 'text-amber-700 bg-amber-100/70'
+                    }`}
+                  >
+                    {hasBankDetails ? 'Penny-Drop Verified' : 'Bank Account Not Registered'}
                   </span>
                 </div>
-                <p className="text-xs font-black text-slate-800">{bank?.bankName || 'Registered Bank Account'}</p>
+                <p className="text-xs font-black text-slate-800">
+                  {hasBankDetails ? (bank?.bankName || 'Verified Bank Account') : 'Bank Account Not Registered'}
+                </p>
                 <p className="text-[11px] font-mono text-slate-600">
-                  A/C: {maskedAcc} {bank?.ifsc ? `• IFSC: ${bank.ifsc}` : ''}
+                  {hasBankDetails ? `A/C: ${maskedAcc} • IFSC: ${bank.ifsc}` : 'Please register your bank account & IFSC in Profile settings.'}
                 </p>
                 {bank?.beneficiaryName && (
                   <p className="text-[10px] text-slate-500">Beneficiary: {bank.beneficiaryName}</p>

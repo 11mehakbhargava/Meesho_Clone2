@@ -2,6 +2,8 @@ import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import AppBottomNav from '../../components/AppBottomNav';
 import { API_V1_BASE } from '../../config/apiConfig';
+import { auth } from '../../utils/firebase';
+import { resolveClientAuthToken } from '../../utils/authToken';
 
 export default function ResellerReturnsLedger({ onNavigate, onBack }) {
   const navigate = useNavigate();
@@ -9,67 +11,109 @@ export default function ResellerReturnsLedger({ onNavigate, onBack }) {
   const [searchQuery, setSearchQuery] = useState('');
   const [reversals, setReversals] = useState([]);
   const [isLoading, setIsLoading] = useState(true);
+  const [loadError, setLoadError] = useState(null);
+  const [reloadCount, setReloadCount] = useState(0);
   const [toastMessage, setToastMessage] = useState(null);
+
+  const handleRetry = () => {
+    setIsLoading(true);
+    setLoadError(null);
+    setReloadCount((prev) => prev + 1);
+  };
 
   // Live PostgreSQL Orders Return sync
   useEffect(() => {
     let isMounted = true;
     async function loadRealReturns() {
       try {
-        const token = localStorage.getItem('token') || localStorage.getItem('mshoppy_token') || localStorage.getItem('customer_token');
+        if (auth?.authStateReady) {
+          await auth.authStateReady().catch(() => {});
+        }
+        let token = '';
+        if (auth?.currentUser) {
+          token = await auth.currentUser.getIdToken().catch(() => '');
+        }
+        if (!token) {
+          token = await resolveClientAuthToken('affiliate');
+        }
         if (!token) {
           if (isMounted) {
             setReversals([]);
+            setLoadError('Please sign in to view your return reversals ledger.');
             setIsLoading(false);
           }
           return;
         }
+
         const res = await fetch(`${API_V1_BASE}/orders`, {
           headers: { Authorization: `Bearer ${token}` }
         });
-        const data = await res.json();
-        if (data?.success && Array.isArray(data.orders)) {
-          const returnOrders = data.orders.filter(
-            o => o.orderStatus === 'RETURN_REQUESTED' || o.orderStatus === 'RETURNED' || o.returnRequest
-          );
-          if (isMounted) {
-            if (returnOrders.length > 0) {
-              const mapped = returnOrders.map(o => ({
-                id: `REV-${o.id.slice(0, 6).toUpperCase()}`,
-                returnId: `RET-${(o.returnRequest?.id || o.id).slice(0, 6).toUpperCase()}`,
-                orderId: o.orderNumber || o.id.slice(0, 8),
+        let data = null;
+        try {
+          data = await res.json();
+        } catch {
+          data = null;
+        }
+
+        if (!res.ok || data?.success === false) {
+          throw new Error(data?.message || data?.error || `Failed to load return reversals (HTTP ${res.status})`);
+        }
+
+        const orderList = Array.isArray(data?.data)
+          ? data.data
+          : Array.isArray(data?.orders)
+            ? data.orders
+            : [];
+
+        const returnOrders = orderList.filter(
+          o => o.orderStatus === 'RETURN_REQUESTED' || o.orderStatus === 'RETURNED' || o.returnRequest
+        );
+        if (isMounted) {
+          setLoadError(null);
+          if (returnOrders.length > 0) {
+            const mapped = returnOrders.map(o => {
+              const marginAmount = Number(o.resellerMargin ?? o.shippingAddress?.dropshipperMargin ?? 0);
+              const orderIdStr = String(o.id || '');
+              const returnIdStr = String(o.returnRequest?.id || o.id || '');
+              return {
+                id: `REV-${orderIdStr.slice(0, 6).toUpperCase()}`,
+                returnId: `RET-${returnIdStr.slice(0, 6).toUpperCase()}`,
+                orderId: o.orderNumber || orderIdStr.slice(0, 8),
                 customerName: o.shippingAddress?.fullName || 'Customer',
                 customerCity: o.shippingAddress?.city || 'Local',
                 productName: o.items?.[0]?.product?.title || 'Ordered Product',
                 productSku: o.items?.[0]?.product?.id?.slice(0, 8) || 'SKU-001',
                 originalOrderPrice: o.totalAmount || 0,
-                originalMargin: o.resellerMargin || 0,
-                reversedMargin: o.resellerMargin || 0,
-                formattedReversed: `-₹${(o.resellerMargin || 0).toFixed(2)}`,
+                originalMargin: marginAmount,
+                reversedMargin: marginAmount,
+                formattedReversed: `-₹${marginAmount.toFixed(2)}`,
                 returnReason: o.returnRequest?.reason || 'Customer Return Request',
-                returnDate: new Date(o.returnRequest?.createdAt || o.updatedAt).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' }),
-                reversalDate: new Date(o.updatedAt).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' }),
+                returnDate: new Date(o.returnRequest?.createdAt || o.updatedAt || Date.now()).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' }),
+                reversalDate: new Date(o.updatedAt || Date.now()).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' }),
                 status: o.orderStatus === 'RETURNED' ? 'Deducted' : 'Pending Reversal',
                 walletDeductionStatus: o.orderStatus === 'RETURNED' ? 'Debited from Current Balance' : 'Awaiting return verification',
                 imageUrl: o.items?.[0]?.product?.images?.[0] || 'https://images.unsplash.com/photo-1610030469983-98e550d6193c?w=600&auto=format&fit=crop&q=80',
                 sharedOn: 'Catalog Share',
                 customerNotes: o.returnRequest?.notes || 'Customer initiated return request'
-              }));
-              setReversals(mapped);
-            } else {
-              setReversals([]);
-            }
+              };
+            });
+            setReversals(mapped);
+          } else {
+            setReversals([]);
           }
         }
-      } catch {
-        if (isMounted) setReversals([]);
+      } catch (err) {
+        if (isMounted) {
+          setReversals([]);
+          setLoadError(err?.message || 'Unable to load return reversals. Please try again.');
+        }
       } finally {
         if (isMounted) setIsLoading(false);
       }
     }
     loadRealReturns();
     return () => { isMounted = false; };
-  }, []);
+  }, [reloadCount]);
 
   // Inquiry / Dispute Modal State
   const [disputeItem, setDisputeItem] = useState(null);
@@ -204,9 +248,6 @@ export default function ResellerReturnsLedger({ onNavigate, onBack }) {
                   <h1 className="font-extrabold text-xs sm:text-base text-slate-900 font-headline truncate">
                     Returned Orders &amp; Margin Reversals
                   </h1>
-                  <span className="bg-rose-100 text-rose-700 text-[9px] sm:text-[10px] font-black px-1.5 py-0.5 rounded-full uppercase tracking-wider shrink-0">
-                    Panel 5
-                  </span>
                 </div>
                 <p className="text-[10px] sm:text-[11px] text-slate-500 font-medium truncate hidden xs:block">
                   Reseller Margin Deductions • Customer Returns Breakdown • Net Earnings Audit
@@ -456,6 +497,29 @@ export default function ResellerReturnsLedger({ onNavigate, onBack }) {
             {isLoading ? (
               <div className="p-8 text-center text-xs text-slate-400 font-bold">
                 Loading return adjustments...
+              </div>
+            ) : loadError ? (
+              <div
+                role="alert"
+                className="p-6 sm:p-8 m-3 sm:m-4 rounded-2xl bg-rose-50/90 border border-rose-200 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4"
+              >
+                <div className="flex items-start gap-3">
+                  <div className="w-10 h-10 rounded-xl bg-rose-100 text-rose-700 flex items-center justify-center shrink-0">
+                    <span className="material-symbols-outlined text-xl">error_outline</span>
+                  </div>
+                  <div className="space-y-1">
+                    <h5 className="font-extrabold text-sm text-rose-950">Unable to Load Return Reversals</h5>
+                    <p className="text-xs text-rose-700 font-medium">{loadError}</p>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={handleRetry}
+                  className="px-4 py-2 bg-[#FF3F6C] hover:bg-[#e0355f] text-white text-xs font-bold rounded-xl shadow-xs transition-colors cursor-pointer flex items-center gap-1.5 shrink-0"
+                >
+                  <span className="material-symbols-outlined text-sm">refresh</span>
+                  <span>Retry</span>
+                </button>
               </div>
             ) : filteredReversals.length === 0 ? (
               <div className="p-10 text-center flex flex-col items-center justify-center">

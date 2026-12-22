@@ -109,6 +109,10 @@ model Profile {
   storeIntegrations StoreIntegration[]
   webhookLogs     WebhookLog[]
   marginConfig    DropshipperMarginConfig?
+  dropshipperShop DropshipperShop?
+  dropshipperSubscriptions DropshipperSubscription[]
+  dropshipperTopUps DropshipperTopUpPurchase[]
+  platformCommissions PlatformCommissionLedger[]
   fcmDevices      FcmDevice[]
   logisticsShipmentsAsDriver LogisticsShipment[] @relation("DriverShipments")
   riderProfile    LogisticsRider?
@@ -201,6 +205,7 @@ model Product {
   orderItems    OrderItem[]
   warehouseStocks LogisticsWarehouseStock[]
   shipmentItems   ShipmentItem[]
+  dropshipperShopProducts DropshipperShopProduct[]
 
   // Soft Delete Fields
   isDeleted Boolean   @default(false) @map("is_deleted")
@@ -374,6 +379,7 @@ model WalletTransaction {
   withdrawalStatus WithdrawalStatus? @map("withdrawal_status")
   withdrawalFromBalance Boolean? @map("withdrawal_from_balance")
   withdrawalReference String? @unique @map("withdrawal_reference")
+  commissionLedger    PlatformCommissionLedger?
 
   createdAt DateTime @default(now()) @map("created_at")
 
@@ -1216,8 +1222,9 @@ model StaffRoleConfig {
 // ── 26. Platform Business & Commission Settings ────────────────────
 model PlatformSettingsConfig {
   id                    String   @id @default("default")
-  commissionRate        Float    @default(0) @map("commission_rate")
-  minPayoutThreshold    Float    @default(500) @map("min_payout_threshold")
+  commissionRate                   Float    @default(0) @map("commission_rate")
+  dropshipperWithdrawalCommissionPct Float  @default(5) @map("dropshipper_withdrawal_commission_pct")
+  minPayoutThreshold               Float    @default(500) @map("min_payout_threshold")
   freeShippingThreshold Float    @default(499) @map("free_shipping_threshold")
   shippingFee           Float    @default(49) @map("shipping_fee")
   codEnabled            Boolean  @default(true) @map("cod_enabled")
@@ -1344,4 +1351,152 @@ model LoginOtp {
   createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
 
   @@map("login_otps")
+}
+
+// ============================================================================
+// DROPSHIPPER PLANS, HOSTED SHOPS, TOP-UPS & WITHDRAWAL COMMISSION
+// ============================================================================
+
+model DropshipperPlan {
+  id                      String                    @id @default(uuid())
+  name                    String
+  description             String?
+  price                   Float
+  billingCycle            String                    @default("MONTHLY") @map("billing_cycle") // MONTHLY | YEARLY
+  durationDays            Int                       @default(30) @map("duration_days")
+  maxProducts             Int                       @map("max_products")
+  withdrawalCommissionPct Float?                    @map("withdrawal_commission_pct") // null = use global default
+  isActive                Boolean                   @default(true) @map("is_active")
+  displayOrder            Int                       @default(1) @map("display_order")
+
+  subscriptions           DropshipperSubscription[]
+
+  createdAt               DateTime                  @default(now()) @map("created_at")
+  updatedAt               DateTime                  @updatedAt @map("updated_at")
+
+  @@index([isActive, displayOrder])
+  @@map("dropshipper_plans")
+}
+
+model DropshipperTopUpPack {
+  id            String                    @id @default(uuid())
+  name          String
+  extraProducts Int                       @map("extra_products")
+  price         Float
+  isActive      Boolean                   @default(true) @map("is_active")
+  displayOrder  Int                       @default(1) @map("display_order")
+
+  purchases     DropshipperTopUpPurchase[]
+
+  createdAt     DateTime                  @default(now()) @map("created_at")
+  updatedAt     DateTime                  @updatedAt @map("updated_at")
+
+  @@index([isActive, displayOrder])
+  @@map("dropshipper_top_up_packs")
+}
+
+model DropshipperShop {
+  id          String                    @id @default(uuid())
+  userId      String                    @unique @map("user_id")
+  user        Profile                   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  shopName    String                    @map("shop_name")
+  slug        String                    @unique
+  description String?
+  logoUrl     String?                   @map("logo_url")
+  bannerUrl   String?                   @map("banner_url")
+  status      String                    @default("ACTIVE") // ACTIVE | PAUSED | SUSPENDED
+
+  products      DropshipperShopProduct[]
+  subscriptions DropshipperSubscription[]
+
+  createdAt   DateTime                  @default(now()) @map("created_at")
+  updatedAt   DateTime                  @updatedAt @map("updated_at")
+
+  @@index([status])
+  @@map("dropshipper_shops")
+}
+
+model DropshipperSubscription {
+  id                    String                    @id @default(uuid())
+  shopId                String?                   @map("shop_id")
+  shop                  DropshipperShop?          @relation(fields: [shopId], references: [id], onDelete: SetNull)
+  planId                String                    @map("plan_id")
+  plan                  DropshipperPlan           @relation(fields: [planId], references: [id])
+  userId                String                    @map("user_id")
+  user                  Profile                   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  status                String                    @default("ACTIVE") // ACTIVE | EXPIRED | CANCELLED
+  planNameSnapshot      String                    @map("plan_name_snapshot")
+  amountPaid            Float                     @map("amount_paid")
+  maxProductsSnapshot   Int                       @map("max_products_snapshot")
+  commissionPctSnapshot Float?                    @map("commission_pct_snapshot")
+  startAt               DateTime                  @map("start_at")
+  endAt                 DateTime                  @map("end_at")
+  paymentRef            String                    @unique @map("payment_ref")
+  razorpayOrderId       String?                   @unique @map("razorpay_order_id")
+
+  topUps                DropshipperTopUpPurchase[]
+
+  createdAt             DateTime                  @default(now()) @map("created_at")
+  updatedAt             DateTime                  @updatedAt @map("updated_at")
+
+  @@index([userId, status])
+  @@index([endAt])
+  @@map("dropshipper_subscriptions")
+}
+
+model DropshipperTopUpPurchase {
+  id                    String                  @id @default(uuid())
+  subscriptionId        String                  @map("subscription_id")
+  subscription          DropshipperSubscription @relation(fields: [subscriptionId], references: [id], onDelete: Cascade)
+  topUpPackId           String                  @map("top_up_pack_id")
+  topUpPack             DropshipperTopUpPack    @relation(fields: [topUpPackId], references: [id])
+  userId                String                  @map("user_id")
+  user                  Profile                 @relation(fields: [userId], references: [id], onDelete: Cascade)
+  extraProductsSnapshot Int                     @map("extra_products_snapshot")
+  amountPaid            Float                   @map("amount_paid")
+  paymentRef            String                  @unique @map("payment_ref")
+  razorpayOrderId       String?                 @unique @map("razorpay_order_id")
+
+  createdAt             DateTime                @default(now()) @map("created_at")
+
+  @@index([subscriptionId])
+  @@index([userId])
+  @@map("dropshipper_top_up_purchases")
+}
+
+model DropshipperShopProduct {
+  id           String          @id @default(uuid())
+  shopId       String          @map("shop_id")
+  shop         DropshipperShop @relation(fields: [shopId], references: [id], onDelete: Cascade)
+  productId    String          @map("product_id")
+  product      Product         @relation(fields: [productId], references: [id], onDelete: Cascade)
+  sellingPrice Float           @map("selling_price")
+  isActive     Boolean         @default(true) @map("is_active")
+
+  createdAt    DateTime        @default(now()) @map("created_at")
+  updatedAt    DateTime        @updatedAt @map("updated_at")
+
+  @@unique([shopId, productId])
+  @@index([shopId, isActive])
+  @@map("dropshipper_shop_products")
+}
+
+model PlatformCommissionLedger {
+  id                    String            @id @default(uuid())
+  userId                String            @map("user_id")
+  user                  Profile           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  walletTransactionId   String            @unique @map("wallet_transaction_id")
+  walletTransaction     WalletTransaction @relation(fields: [walletTransactionId], references: [id], onDelete: Cascade)
+  grossWithdrawalAmount Float             @map("gross_withdrawal_amount")
+  commissionPct         Float             @map("commission_pct")
+  commissionAmount      Float             @map("commission_amount")
+  netPayoutAmount       Float             @map("net_payout_amount")
+  source                String            // PLAN_OVERRIDE | GLOBAL_DEFAULT
+  planName              String?           @map("plan_name")
+
+  createdAt             DateTime          @default(now()) @map("created_at")
+
+  @@index([userId])
+  @@index([createdAt(sort: Desc)])
+  @@map("platform_commission_ledger")
 }

@@ -1,5 +1,6 @@
 import { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
+import { useSelector } from "react-redux";
 import NavDrawer from "../../components/NavDrawer";
 import AppBottomNav from "../../components/AppBottomNav";
 import { getOrders, getWalletDetails } from "../../services/ecommerceService";
@@ -7,6 +8,8 @@ import { fetchAffiliateStats } from "../../services/affiliateAuthService";
 
 const EarningsDashboard1 = ({ onNavigate, onBack }) => {
   const navigate = useNavigate();
+  const userRole = useSelector((state) => state.user?.currentUser?.role);
+  const isAdminUser = userRole === "ADMIN" || userRole === "SUPER_ADMIN";
   const handleNav = (target) => {
     if (onNavigate) onNavigate(target);
     else navigate(target.startsWith("/") ? target : `/${target}`);
@@ -45,15 +48,17 @@ const EarningsDashboard1 = ({ onNavigate, onBack }) => {
       {/* TopAppBar - Full Width across Desktop and Mobile */}
       <header className="fixed top-0 w-full z-50 bg-white/80 dark:bg-slate-900/80 backdrop-blur-md shadow-sm dark:shadow-none border-b border-slate-100 dark:border-slate-800 h-16 flex items-center justify-between px-4 sm:px-6 md:px-10 lg:px-16">
         <div className="flex items-center gap-2 sm:gap-3">
-          <button
-            type="button"
-            onClick={() => (onBack ? onBack() : handleNav("/admin-panel"))}
-            className="text-slate-700 dark:text-slate-300 hover:text-rose-600 active:scale-95 transition-transform cursor-pointer p-1.5 rounded-full hover:bg-rose-50 flex items-center justify-center"
-            aria-label="Back to Admin Panel"
-            title="Back to Admin Panel"
-          >
-            <span className="material-symbols-outlined text-2xl">arrow_back</span>
-          </button>
+          {isAdminUser && (
+            <button
+              type="button"
+              onClick={() => (onBack ? onBack() : handleNav("/admin-panel"))}
+              className="text-slate-700 dark:text-slate-300 hover:text-rose-600 active:scale-95 transition-transform cursor-pointer p-1.5 rounded-full hover:bg-rose-50 flex items-center justify-center"
+              aria-label="Back to Admin Panel"
+              title="Back to Admin Panel"
+            >
+              <span className="material-symbols-outlined text-2xl">arrow_back</span>
+            </button>
+          )}
           <button
             type="button"
             onClick={() => setIsDrawerOpen(true)}
@@ -67,15 +72,17 @@ const EarningsDashboard1 = ({ onNavigate, onBack }) => {
           </h1>
         </div>
         <div className="flex items-center gap-2">
-          <button
-            type="button"
-            onClick={() => handleNav("/admin-panel")}
-            className="hidden sm:flex items-center gap-1.5 px-3 py-1.5 bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold rounded-xl shadow-xs transition active:scale-95 cursor-pointer"
-            title="Return to Admin Console"
-          >
-            <span className="material-symbols-outlined text-sm text-rose-400">admin_panel_settings</span>
-            <span>Admin Console</span>
-          </button>
+          {isAdminUser && (
+            <button
+              type="button"
+              onClick={() => handleNav("/admin-panel")}
+              className="hidden sm:flex items-center gap-1.5 px-3 py-1.5 bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold rounded-xl shadow-xs transition active:scale-95 cursor-pointer"
+              title="Return to Admin Console"
+            >
+              <span className="material-symbols-outlined text-sm text-rose-400">admin_panel_settings</span>
+              <span>Admin Console</span>
+            </button>
+          )}
           <button
             type="button"
             onClick={() => navigate("/notifications")}

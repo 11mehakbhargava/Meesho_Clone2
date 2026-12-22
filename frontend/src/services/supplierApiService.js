@@ -9,6 +9,42 @@ const TOKEN_KEY = 'meesho_supplier_token';
 const SUPPLIER_KEY = 'meesho_supplier_user';
 const IMPERSONATED_STORE_KEY = 'meesho_supplier_impersonated_store';
 
+const PROFILE_CACHE_TTL_MS = 30 * 1000;
+let cachedProfile = null;
+let cachedProfileTimestamp = 0;
+let cachedProfileToken = null;
+let inFlightProfilePromise = null;
+
+function invalidateSupplierProfileCache() {
+  cachedProfile = null;
+  cachedProfileTimestamp = 0;
+  cachedProfileToken = null;
+  inFlightProfilePromise = null;
+}
+
+/**
+ * Build a default store name without appending "'s Store" when it already ends with "Store".
+ */
+export function buildDefaultStoreName(rawName, fallback = 'Supplier') {
+  const base = (typeof rawName === 'string' && rawName.trim()) || fallback;
+  if (/\bstore$/i.test(base)) {
+    return base;
+  }
+  return `${base}'s Store`;
+}
+
+/**
+ * Clean accidental duplicate "Store's Store" suffixes for display.
+ */
+export function formatStoreDisplayName(rawName) {
+  if (typeof rawName !== 'string') return '';
+  const trimmed = rawName.trim();
+  if (!trimmed) return '';
+  return trimmed.replace(/\bstore's\s+store$/i, (match) =>
+    match.startsWith('S') ? 'Store' : 'store'
+  );
+}
+
 /**
  * Super Admin Store Context Helpers (100% Store-Scoped Impersonation)
  */
@@ -137,6 +173,7 @@ export function saveAuthSession(token, supplier, isNewLogin = false) {
 }
 
 export function clearAuthSession() {
+  invalidateSupplierProfileCache();
   try {
     localStorage.removeItem(TOKEN_KEY);
     localStorage.removeItem(SUPPLIER_KEY);
@@ -240,6 +277,7 @@ export async function loginSupplier({ firebaseUid, email, phone, password, idTok
 
   const sessionToken = data.token || idToken;
   if (data.user && sessionToken) {
+    invalidateSupplierProfileCache();
     saveAuthSession(sessionToken, data.user, true);
   }
   return data;
@@ -256,7 +294,7 @@ export async function registerSupplier(supplierData) {
       firebaseUid,
       email,
       fullName: fullName || name || 'Supplier Partner',
-      storeName: storeName || `${fullName || name || 'Supplier'}'s Store`,
+      storeName: storeName ? formatStoreDisplayName(storeName) : buildDefaultStoreName(fullName || name, 'Supplier'),
       phone: phone || null,
       ...(password ? { password } : {}),
     }),
@@ -264,6 +302,7 @@ export async function registerSupplier(supplierData) {
 
   const sessionToken = data.token || idToken;
   if (data.user && sessionToken && !data.pendingApproval && data.approvalStatus !== 'PENDING') {
+    invalidateSupplierProfileCache();
     saveAuthSession(sessionToken, data.user, true);
   }
   return data;
@@ -283,13 +322,40 @@ export async function logoutSupplier() {
  * ========================================================
  */
 
-// Get Logged In Supplier Profile
-export async function fetchSupplierProfile() {
-  const data = await request('/supplier/auth/me');
-  if (data.supplier) {
-    saveAuthSession(getAuthToken(), data.supplier);
+// Get Logged In Supplier Profile (with in-flight deduplication and 30s cache)
+export async function fetchSupplierProfile({ forceRefresh = false } = {}) {
+  const currentToken = getAuthToken();
+
+  if (
+    !forceRefresh &&
+    cachedProfile &&
+    cachedProfileToken === currentToken &&
+    Date.now() - cachedProfileTimestamp < PROFILE_CACHE_TTL_MS
+  ) {
+    return cachedProfile;
   }
-  return data.supplier;
+
+  if (!forceRefresh && inFlightProfilePromise) {
+    return inFlightProfilePromise;
+  }
+
+  const requestPromise = (async () => {
+    const data = await request('/supplier/auth/me');
+    if (data.supplier) {
+      cachedProfile = data.supplier;
+      cachedProfileTimestamp = Date.now();
+      cachedProfileToken = getAuthToken();
+      saveAuthSession(cachedProfileToken, data.supplier);
+    }
+    return data.supplier;
+  })().finally(() => {
+    if (inFlightProfilePromise === requestPromise) {
+      inFlightProfilePromise = null;
+    }
+  });
+
+  inFlightProfilePromise = requestPromise;
+  return requestPromise;
 }
 
 // Update General Profile Info (Store name, phone, etc.)
@@ -299,7 +365,10 @@ export async function updateSupplierProfile(profileData) {
     body: JSON.stringify(profileData),
   });
   if (data.supplier) {
-    saveAuthSession(getAuthToken(), data.supplier);
+    cachedProfile = data.supplier;
+    cachedProfileTimestamp = Date.now();
+    cachedProfileToken = getAuthToken();
+    saveAuthSession(cachedProfileToken, data.supplier);
   }
   return data.supplier;
 }
@@ -311,6 +380,7 @@ export async function updateBankDetails(bankData) {
     body: JSON.stringify(bankData),
   });
   if (data.bankDetails) {
+    invalidateSupplierProfileCache();
     const current = getCurrentSupplier() || {};
     const updated = { ...current, bankDetails: data.bankDetails };
     saveAuthSession(getAuthToken(), updated);
@@ -325,6 +395,7 @@ export async function updateGstDetails(gstData) {
     body: JSON.stringify(gstData),
   });
   if (data.gstDetails) {
+    invalidateSupplierProfileCache();
     const current = getCurrentSupplier() || {};
     const updated = { ...current, gstDetails: data.gstDetails };
     saveAuthSession(getAuthToken(), updated);
@@ -836,6 +907,8 @@ export default {
   getCurrentSupplier,
   saveAuthSession,
   clearAuthSession,
+  buildDefaultStoreName,
+  formatStoreDisplayName,
   getImpersonatedStore,
   setImpersonatedStore,
   clearImpersonatedStore,

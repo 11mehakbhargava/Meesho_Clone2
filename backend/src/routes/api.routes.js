@@ -24,6 +24,8 @@ import adminSettingsRoutes from './admin/adminSettings.routes.js';
 import adminBroadcastRoutes from './admin/adminBroadcast.routes.js';
 import adminStaffRoutes from './admin/adminStaff.routes.js';
 import adminAuditRoutes from './admin/adminAudit.routes.js';
+import adminDropshipperPlansRoutes from './admin/adminDropshipperPlans.routes.js';
+import { getPublicShopBySlug } from '../controllers/dropshipper/dropshipperPlans.controller.js';
 import notificationRoutes from './notification.routes.js';
 import { getPublicSettings } from '../controllers/admin/adminSettings.controller.js';
 import authRoutes from './auth.routes.js';
@@ -77,6 +79,8 @@ apiRouter.use('/admin-settings', adminSettingsRoutes);
 apiRouter.use('/admin-broadcast', adminBroadcastRoutes);
 apiRouter.use('/admin-staff', adminStaffRoutes);
 apiRouter.use('/admin-audit', adminAuditRoutes);
+apiRouter.use('/admin-dropshipper-plans', adminDropshipperPlansRoutes);
+apiRouter.get('/public/shops/:slug', getPublicShopBySlug);
 apiRouter.use('/notifications', notificationRoutes);
 apiRouter.get('/settings/public', getPublicSettings);
 

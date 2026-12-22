@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef, useCallback } from 'react';
 import { useParams, useNavigate, Link } from 'react-router-dom';
 import { Truck, Search, KeyRound, ShieldCheck } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -15,22 +15,29 @@ export default function PublicTrackingPage() {
   const [awbInput, setAwbInput] = useState(routeAwb || '');
   const [tracking, setTracking] = useState(null);
   const [loading, setLoading] = useState(false);
+  const inFlightAwbRef = useRef(null);
 
-  const fetchTracking = async (targetAwb) => {
-    if (!targetAwb || !targetAwb.trim()) return;
+  const fetchTracking = useCallback(async (targetAwb) => {
+    const trimmed = (targetAwb || '').trim();
+    if (!trimmed || inFlightAwbRef.current === trimmed) return;
+    inFlightAwbRef.current = trimmed;
     try {
       setLoading(true);
-      const res = await logisticsApi.publicTrackByAwb(targetAwb.trim());
+      const res = await logisticsApi.publicTrackByAwb(trimmed);
       if (res.success) {
         setTracking(res.data);
+      } else {
+        setTracking(null);
+        toast.error(res.message || 'Shipment not found for that AWB', { id: 'tracking-error' });
       }
     } catch (err) {
       setTracking(null);
-      toast.error(err.response?.data?.message || 'Shipment not found for that AWB');
+      toast.error(err.response?.data?.message || 'Shipment not found for that AWB', { id: 'tracking-error' });
     } finally {
+      inFlightAwbRef.current = null;
       setLoading(false);
     }
-  };
+  }, []);
 
   useEffect(() => {
     if (routeAwb) {
@@ -39,13 +46,17 @@ export default function PublicTrackingPage() {
         fetchTracking(routeAwb);
       });
     }
-  }, [routeAwb]);
+  }, [routeAwb, fetchTracking]);
 
   const handleSearch = (e) => {
     e.preventDefault();
-    if (!awbInput.trim()) return;
-    navigate(`/track/${encodeURIComponent(awbInput.trim())}`);
-    fetchTracking(awbInput.trim());
+    const trimmed = awbInput.trim();
+    if (!trimmed) return;
+    if (trimmed !== (routeAwb || '').trim()) {
+      navigate(`/track/${encodeURIComponent(trimmed)}`);
+    } else {
+      fetchTracking(trimmed);
+    }
   };
 
   return (
@@ -72,6 +83,8 @@ export default function PublicTrackingPage() {
             <h1 className="text-lg font-extrabold text-gray-900">Track Your Order by AWB or Shipment ID</h1>
             <form onSubmit={handleSearch} className="flex gap-2">
               <Input
+                id="tracking-awb-input"
+                name="awb"
                 value={awbInput}
                 onChange={(e) => setAwbInput(e.target.value)}
                 placeholder="Enter AWB (e.g. DEL821285561) or SHP-..."

@@ -94,6 +94,7 @@ export default function BroadcastHistoryTable({ history = [], loading = false, o
         emptyIcon={Bell}
         keyExtractor={(item) => item.id}
         renderRow={(item) => {
+          const isSingleUser = !item.data?.targetAudience && Boolean(item.userId);
           const audience = item.data?.targetAudience || 'ALL';
           const link = item.data?.link;
 
@@ -106,7 +107,9 @@ export default function BroadcastHistoryTable({ history = [], loading = false, o
 
               <td className="py-3.5 px-4 text-center">
                 <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold bg-gray-100 text-gray-800 border border-gray-200">
-                  {audience === 'ALL'
+                  {isSingleUser
+                    ? '👤 Single User'
+                    : audience === 'ALL'
                     ? '👥 All Users'
                     : audience === 'CUSTOMER'
                     ? '🛍️ Customers'

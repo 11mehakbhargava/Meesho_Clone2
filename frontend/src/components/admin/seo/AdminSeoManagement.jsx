@@ -4,6 +4,8 @@ import SeoMetricsGrid from './SeoMetricsGrid';
 import SeoProtocolCards from './SeoProtocolCards';
 import SeoPagesTable from './SeoPagesTable';
 import { API_BASE, BACKEND_ROOT } from '../../../config/apiConfig';
+import { resolveAdminAuthToken } from '../../../utils/authToken';
+import { auth } from '../../../utils/firebase';
 
 /**
  * Enterprise SEO & Search Crawler Hub
@@ -20,7 +22,17 @@ export default function AdminSeoManagement() {
   const fetchSeoStats = async () => {
     try {
       setLoading(true);
-      const res = await fetch(`${API_BASE}/seo/stats`);
+      const token = await resolveAdminAuthToken();
+      if (!token) {
+        setLoading(false);
+        return;
+      }
+      const res = await fetch(`${API_BASE}/seo/stats`, {
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      if (!res.ok) {
+        throw new Error(`HTTP ${res.status}`);
+      }
       const data = await res.json();
       if (data.success) {
         setStats(data.data);
@@ -34,6 +46,9 @@ export default function AdminSeoManagement() {
 
   useEffect(() => {
     Promise.resolve().then(() => fetchSeoStats());
+    return auth?.onAuthStateChanged((user) => {
+      if (user) fetchSeoStats();
+    });
   }, []);
 
   const handleCopySitemap = () => {

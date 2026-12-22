@@ -1139,6 +1139,9 @@ export default function CheckoutPayment({ onNavigate, onBack }) {
                     </p>
                   </div>
                   <button
+                    type="button"
+                    aria-label="Toggle reselling this order"
+                    aria-pressed={isReselling}
                     onClick={() => setIsReselling(!isReselling)}
                     className={`w-12 h-6 rounded-full transition-colors cursor-pointer relative p-0.5 flex-shrink-0 ${
                       isReselling ? 'bg-indigo-600' : 'bg-slate-300'

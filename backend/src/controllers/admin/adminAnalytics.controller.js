@@ -56,7 +56,8 @@ export const getAnalyticsDashboard = async (req, res) => {
     const totalOrders = orders.length;
     const deliveredOrders = orders.filter(o => o.orderStatus === 'DELIVERED').length;
     const paidOrders = orders.filter(o => o.paymentStatus === 'PAID');
-    const totalGMV = Number(paidOrders.reduce((acc, o) => acc + Number(o.totalAmount || 0), 0).toFixed(2));
+    const totalGMV = Number(orders.reduce((acc, o) => acc + Number(o.totalAmount || 0), 0).toFixed(2));
+    const paidGMV = Number(paidOrders.reduce((acc, o) => acc + Number(o.totalAmount || 0), 0).toFixed(2));
     const averageOrderValue = totalOrders > 0 ? Number((totalGMV / totalOrders).toFixed(2)) : 0;
     const fulfillmentRate = totalOrders > 0 ? Number(((deliveredOrders / totalOrders) * 100).toFixed(1)) : 0;
 
@@ -68,10 +69,26 @@ export const getAnalyticsDashboard = async (req, res) => {
       DELIVERED: 0,
       CANCELLED: 0
     };
+    const STATUS_PIPELINE_MAP = {
+      ORDERED: 'ORDERED',
+      PENDING: 'ORDERED',
+      CONFIRMED: 'CONFIRMED',
+      PROCESSING: 'CONFIRMED',
+      PACKED: 'CONFIRMED',
+      READY_TO_SHIP: 'CONFIRMED',
+      SHIPPED: 'SHIPPED',
+      OUT_FOR_DELIVERY: 'SHIPPED',
+      IN_TRANSIT: 'SHIPPED',
+      DELIVERED: 'DELIVERED',
+      CANCELLED: 'CANCELLED',
+      RETURNED: 'CANCELLED',
+      REFUNDED: 'CANCELLED',
+      RTO: 'CANCELLED'
+    };
     orders.forEach(o => {
-      const st = o.orderStatus;
-      if (statusCounts[st] !== undefined) statusCounts[st]++;
-      else if (st === 'RETURNED' || st === 'REFUNDED') statusCounts.CANCELLED++;
+      const st = String(o.orderStatus || '').toUpperCase().trim();
+      const bucket = STATUS_PIPELINE_MAP[st] || 'ORDERED';
+      statusCounts[bucket]++;
     });
 
     // 3. User Role Breakdown
@@ -161,6 +178,7 @@ export const getAnalyticsDashboard = async (req, res) => {
       analytics: {
         kpis: {
           grossMerchandiseValue: totalGMV,
+          paidGMV,
           totalOrders,
           averageOrderValue,
           totalUsers: profiles.length,

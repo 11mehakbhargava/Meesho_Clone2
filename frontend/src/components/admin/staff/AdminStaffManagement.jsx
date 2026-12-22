@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
 import axios from 'axios';
 import { toast } from 'sonner';
+import { confirmAction } from '../../../utils/adminSwal';
 import { auth } from '../../../utils/firebase';
 import { useSelector } from 'react-redux';
 import StaffHeaderBanner from './StaffHeaderBanner';
@@ -133,9 +134,13 @@ export default function AdminStaffManagement() {
   };
 
   const handleDeleteStaff = async (staffId, staffName) => {
-    if (!window.confirm(`Are you sure you want to revoke access for "${staffName}"? This action cannot be undone.`)) {
-      return;
-    }
+    const confirmed = await confirmAction({
+      title: 'Revoke Staff Access',
+      text: `Are you sure you want to revoke access for "${staffName}"? This action cannot be undone.`,
+      confirmButtonText: 'Revoke Access',
+      danger: true,
+    });
+    if (!confirmed) return;
 
     try {
       const token = await getAuthToken();
@@ -164,6 +169,8 @@ export default function AdminStaffManagement() {
       <StaffTable
         staff={staffList}
         loading={loading}
+        currentUserEmail={currentUser?.email || auth.currentUser?.email || ''}
+        currentAdminId={currentUser?.id || auth.currentUser?.uid || ''}
         onRefresh={fetchStaffList}
         onEditStaff={handleOpenEditModal}
         onToggleStatus={handleToggleStatus}

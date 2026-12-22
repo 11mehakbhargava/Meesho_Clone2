@@ -12,7 +12,8 @@ import {
   TrendingUp,
   RefreshCw,
   ShoppingBag,
-  CheckCircle2
+  CheckCircle2,
+  IndianRupee
 } from 'lucide-react';
 
 export default function SellerAnalytics1({ onNavigate, embedded = false, onNavigateTab }) {
@@ -37,7 +38,7 @@ export default function SellerAnalytics1({ onNavigate, embedded = false, onNavig
 
       const [analyticsRes, profRes] = await Promise.allSettled([
         supplierApiService.fetchSupplierAnalytics(),
-        supplierApiService.fetchSupplierProfile(),
+        supplierApiService.fetchSupplierProfile({ forceRefresh: isRefresh }),
       ]);
 
       if (analyticsRes.status === 'fulfilled' && analyticsRes.value) {
@@ -49,7 +50,7 @@ export default function SellerAnalytics1({ onNavigate, embedded = false, onNavig
             totalOrders: 0,
             activeListings: 0,
             avgOrderValue: 0,
-            fulfillmentRate: 100,
+            fulfillmentRate: 0,
             returnRate: 0,
           },
           pipeline: {
@@ -111,6 +112,8 @@ export default function SellerAnalytics1({ onNavigate, embedded = false, onNavig
   const pipeline = analyticsData?.pipeline || {};
   const trends = analyticsData?.revenueTrends || [];
   const topProducts = analyticsData?.topProducts || [];
+  const totalOrdersCount = Number(kpis.totalOrders || 0);
+  const displayFulfillmentRate = totalOrdersCount === 0 ? 0 : (kpis.fulfillmentRate ?? 0);
 
   const maxRevenue = Math.max(...trends.map((t) => t.revenue || 0), 1000);
 
@@ -159,7 +162,7 @@ export default function SellerAnalytics1({ onNavigate, embedded = false, onNavig
             <div className="flex items-center justify-between mb-3">
               <span className="text-xs font-bold text-slate-500 uppercase tracking-wider">Gross Sales</span>
               <div className="w-9 h-9 rounded-2xl bg-pink-50 text-[#b7004d] flex items-center justify-center font-bold">
-                ₹
+                <IndianRupee className="w-4 h-4" />
               </div>
             </div>
             <div className="text-2xl font-black text-slate-900">
@@ -217,13 +220,15 @@ export default function SellerAnalytics1({ onNavigate, embedded = false, onNavig
               </div>
             </div>
             <div className="text-2xl font-black text-slate-900">
-              {kpis.fulfillmentRate ?? 100}%
+              {displayFulfillmentRate}%
             </div>
             <div className="mt-2 flex items-center gap-2 text-[11px]">
               <span className="px-2 py-0.5 rounded-full bg-cyan-50 text-cyan-700 font-bold">
                 RTO: {kpis.returnRate ?? 0}%
               </span>
-              <span className="text-slate-400">High Reliability</span>
+              <span className="text-slate-400">
+                {totalOrdersCount === 0 ? 'No orders yet' : 'High Reliability'}
+              </span>
             </div>
           </div>
         </div>

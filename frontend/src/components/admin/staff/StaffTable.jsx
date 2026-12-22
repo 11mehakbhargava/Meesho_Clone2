@@ -26,6 +26,8 @@ const ROLE_LABELS = {
 export default function StaffTable({
   staff = [],
   loading = false,
+  currentUserEmail = '',
+  currentAdminId = '',
   onRefresh,
   onEditStaff,
   onToggleStatus,
@@ -140,6 +142,11 @@ export default function StaffTable({
         emptyIcon={UserCheck}
         renderRow={(member) => {
           const isRootMaster = member.isPlatformOwner === true;
+          const isSelf =
+            (Boolean(currentUserEmail) &&
+              member.email?.toLowerCase() === currentUserEmail.toLowerCase()) ||
+            (Boolean(currentAdminId) &&
+              (member.firebaseUid === currentAdminId || member.id === currentAdminId));
           const isPending =
             !isRootMaster &&
             (!member.isVerified ||
@@ -312,9 +319,10 @@ export default function StaffTable({
                       type="button"
                       variant="ghost"
                       size="sm"
+                      disabled={isSelf}
                       onClick={() => onDeleteStaff && onDeleteStaff(member.id, member.fullName)}
-                      className="h-8 w-8 p-0 text-red-500 hover:text-red-700 hover:bg-red-50 rounded-lg cursor-pointer"
-                      title="Revoke / Reject admin account"
+                      className="h-8 w-8 p-0 text-red-500 hover:text-red-700 hover:bg-red-50 rounded-lg cursor-pointer disabled:opacity-30 disabled:cursor-not-allowed"
+                      title={isSelf ? 'You cannot revoke your own active account' : 'Revoke / Reject admin account'}
                     >
                       <Trash2 className="w-3.5 h-3.5" />
                     </Button>

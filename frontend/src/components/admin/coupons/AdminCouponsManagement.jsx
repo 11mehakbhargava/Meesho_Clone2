@@ -4,6 +4,7 @@ import axios from 'axios';
 import { auth } from '../../../utils/firebase';
 import { resolveClientAuthToken } from '../../../utils/authToken';
 import { toast } from 'sonner';
+import { confirmAction } from '../../../utils/adminSwal';
 import { Ticket, Plus } from 'lucide-react';
 import { Button } from '../../ui/button';
 import { exportToCsv } from '../../../utils/csvExporter';
@@ -183,13 +184,13 @@ export default function AdminCouponsManagement() {
 
   // 4. Delete Coupon
   const handleDeleteCoupon = async (coupon) => {
-    if (
-      !window.confirm(
-        `Are you sure you want to permanently delete coupon "${coupon.code}"?`
-      )
-    ) {
-      return;
-    }
+    const confirmed = await confirmAction({
+      title: 'Delete Coupon',
+      text: `Are you sure you want to permanently delete coupon "${coupon.code}"?`,
+      confirmButtonText: 'Delete',
+      danger: true,
+    });
+    if (!confirmed) return;
 
     try {
       const token = await getAuthToken();

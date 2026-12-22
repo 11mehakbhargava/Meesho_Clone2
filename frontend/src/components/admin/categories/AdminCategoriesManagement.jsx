@@ -4,6 +4,7 @@ import axios from 'axios';
 import { auth } from '../../../utils/firebase';
 import { useSelector } from 'react-redux';
 import { toast } from 'sonner';
+import { confirmAction, promptInput } from '../../../utils/adminSwal';
 import { Layers, Plus } from 'lucide-react';
 import { Button } from '../../ui/button';
 
@@ -176,13 +177,13 @@ export default function AdminCategoriesManagement() {
       return;
     }
 
-    if (
-      !window.confirm(
-        `Are you sure you want to permanently delete category "${category.name}"?`
-      )
-    ) {
-      return;
-    }
+    const confirmed = await confirmAction({
+      title: 'Delete Category',
+      text: `Are you sure you want to permanently delete category "${category.name}"?`,
+      confirmButtonText: 'Delete',
+      danger: true,
+    });
+    if (!confirmed) return;
 
     try {
       const token = await getAuthToken();
@@ -241,11 +242,14 @@ export default function AdminCategoriesManagement() {
 
   // 5. Reject Category Handler
   const handleRejectCategory = async (category) => {
-    const reason = window.prompt(
-      `Enter reason for rejecting category "${category.name}":`,
-      'Does not comply with catalog guidelines'
-    );
-    if (reason === null) return; // Cancelled
+    const reason = await promptInput({
+      title: 'Reject Category',
+      text: `Enter reason for rejecting category "${category.name}":`,
+      inputValue: 'Does not comply with catalog guidelines',
+      inputPlaceholder: 'Enter rejection reason...',
+      confirmButtonText: 'Reject Category',
+    });
+    if (!reason) return; // Cancelled
 
     try {
       const token = await getAuthToken();

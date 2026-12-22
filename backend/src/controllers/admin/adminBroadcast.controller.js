@@ -123,6 +123,7 @@ export const getBroadcastHistory = async (req, res) => {
       orderBy: { createdAt: 'desc' },
       select: {
         id: true,
+        userId: true,
         title: true,
         body: true,
         type: true,

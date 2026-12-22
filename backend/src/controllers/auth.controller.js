@@ -10,6 +10,7 @@ import { issueStoredAuthOtp, verifyStoredAuthOtp } from '../utils/authOtp.util.j
 import { normalizeEmail } from '../utils/customerInput.util.js';
 import { sendLoginOtpEmail } from '../utils/emailTemplates.js';
 import { resolveTargetUserId, assertConsumerPortalRole } from '../middlewares/ownership.middleware.js';
+import { resolveAffiliateKycStatus } from '../utils/affiliateKyc.util.js';
 
 /**
  * Issue a cryptographically signed HS256 server session JWT for authenticated logins.
@@ -507,11 +508,14 @@ export const affiliateLogin = async (req, res) => {
       }
     }
 
-    const latestKyc = profile.kycApplications?.[0];
     const generatedCode = referralCode || (cleanPhone
       ? `MSHOPPY${cleanPhone.slice(-4)}`
       : `MSHOPPY${profile.id.slice(-4).toUpperCase()}`);
-    const kycStatus = latestKyc?.status || (profile.role === 'RESELLER' ? 'APPROVED' : 'NOT_SUBMITTED');
+    const kycStatus = await resolveAffiliateKycStatus(prisma, profile, {
+      uid: profile.id,
+      email: cleanEmail || profile.email,
+      phone: cleanPhone || profile.phone,
+    });
 
     // Real database stats
     const totalOrdersCount = profile._count?.orders ?? 0;
@@ -597,6 +601,11 @@ export const getCurrentUser = async (req, res) => {
     });
 
     if (!profile) {
+      const fallbackKycStatus = await resolveAffiliateKycStatus(prisma, null, {
+        uid: req.user.id,
+        email: req.user.email,
+        phone: req.user.phone,
+      });
       return res.status(200).json({
         success: true,
         user: {
@@ -604,12 +613,16 @@ export const getCurrentUser = async (req, res) => {
           phone: req.user.phone,
           fullName: req.user.fullName,
           role: req.user.role || 'CUSTOMER',
+          kycStatus: fallbackKycStatus,
         },
       });
     }
 
-    const latestKyc = profile.kycApplications?.[0];
-    const kycStatus = latestKyc?.status || (profile.role === 'RESELLER' ? 'APPROVED' : 'NOT_SUBMITTED');
+    const kycStatus = await resolveAffiliateKycStatus(prisma, profile, {
+      uid: profile.id,
+      email: req.user?.email || profile.email,
+      phone: req.user?.phone || profile.phone,
+    });
     const bankDetails = (profile.bankDetails && typeof profile.bankDetails === 'object') ? profile.bankDetails : {};
 
     return res.status(200).json({
@@ -704,6 +717,11 @@ export const getAffiliateStats = async (req, res) => {
     });
 
     if (!profile) {
+      const kycStatus = await resolveAffiliateKycStatus(prisma, null, {
+        uid: userId,
+        email: req.user?.email,
+        phone: req.user?.phone,
+      });
       return res.status(200).json({
         success: true,
         stats: {
@@ -715,14 +733,17 @@ export const getAffiliateStats = async (req, res) => {
           totalReferredRevenue: 0,
           conversionRate: '0.0%',
           recentOrders: [],
-          kycStatus: 'NOT_SUBMITTED',
+          kycStatus,
           walletBalance: 0
         }
       });
     }
 
-    const latestKyc = profile.kycApplications?.[0];
-    const kycStatus = latestKyc?.status || (profile.role === 'RESELLER' ? 'APPROVED' : 'NOT_SUBMITTED');
+    const kycStatus = await resolveAffiliateKycStatus(prisma, profile, {
+      uid: userId,
+      email: req.user?.email || profile.email,
+      phone: req.user?.phone || profile.phone,
+    });
     const walletBalance = profile.wallet?.balance ?? 0.0;
     const pendingCommission = profile.wallet?.pending ?? 0.0;
 
@@ -966,8 +987,11 @@ export const updateAffiliateProfile = async (req, res) => {
       }
     });
 
-    const latestKyc = profile.kycApplications?.[0];
-    const kycStatus = latestKyc?.status || (profile.role === 'RESELLER' ? 'APPROVED' : 'NOT_SUBMITTED');
+    const kycStatus = await resolveAffiliateKycStatus(prisma, profile, {
+      uid: profile.id,
+      email: profile.email,
+      phone: profile.phone,
+    });
 
     return res.status(200).json({
       success: true,
@@ -1189,8 +1213,11 @@ export const googleAuth = async (req, res) => {
       }
     }
 
-    const latestKyc = profile.kycApplications?.[0];
-    const kycStatus = latestKyc?.status || (profile.role === 'RESELLER' ? 'APPROVED' : 'NOT_SUBMITTED');
+    const kycStatus = await resolveAffiliateKycStatus(prisma, profile, {
+      uid: profile.id,
+      email: cleanEmail || profile.email,
+      phone: profile.phone,
+    });
 
     const token = await generateFirebaseToken(profile.id, {
       role: profile.role,

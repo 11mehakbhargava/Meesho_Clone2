@@ -14,6 +14,7 @@ import AdminReturnsManagement from '../../components/admin/returns/AdminReturnsM
 import AdminProductsManagement from '../../components/admin/products/AdminProductsManagement';
 import AdminSellersManagement from '../../components/admin/sellers/AdminSellersManagement';
 import AdminFinanceManagement from '../../components/admin/finance/AdminFinanceManagement';
+import AdminDropshipperPlansManagement from '../../components/admin/dropshipperPlans/AdminDropshipperPlansManagement';
 import AdminAnalyticsManagement from '../../components/admin/analytics/AdminAnalyticsManagement';
 import AdminSupportManagement from '../../components/admin/support/AdminSupportManagement';
 import AdminCategoriesManagement from '../../components/admin/categories/AdminCategoriesManagement';
@@ -33,7 +34,7 @@ import {
   LayoutDashboard, ShieldCheck, Truck, Users,
   Package, ShoppingCart, RotateCcw, LineChart,
   Banknote, Store, Headphones, Layers, Ticket, Image, FileText, Globe, Star, Zap, Sliders, Megaphone,
-  UserCheck, FileClock, Clock
+  UserCheck, FileClock, Clock, Crown
 } from 'lucide-react';
 // Categorized Nested Admin Master Menu
 const ADMIN_MENU = [
@@ -98,6 +99,7 @@ const ADMIN_MENU = [
     icon: Banknote,
     children: [
       { id: 'finance', label: 'Finance & Payouts', icon: Banknote },
+      { id: 'dropshipper-plans', label: 'Dropshipper Plans 💎', icon: Crown },
       { id: 'analytics', label: 'Business Analytics', icon: LineChart },
     ],
   },
@@ -238,6 +240,8 @@ export default function AdminWebPanel() {
       case 'finance':
       case 'earnings':
         return { title: "Finance, Escrow & Settlements", subtitle: "Manage partner escrow wallets, process withdrawal payouts, and monitor transaction ledger" };
+      case 'dropshipper-plans':
+        return { title: "Dropshipper Plans & Revenue", subtitle: "Manage subscription tiers, top-up packs, withdrawal commissions, and monetization revenue" };
       case 'analytics':
         return { title: "Business Intelligence & Analytics", subtitle: "Analyze sales trends, order progression, catalog distribution, and top suppliers" };
       case 'support':
@@ -373,6 +377,10 @@ export default function AdminWebPanel() {
 
       {(activeTab === 'finance' || activeTab === 'earnings') && (
         <AdminFinanceManagement />
+      )}
+
+      {activeTab === 'dropshipper-plans' && (
+        <AdminDropshipperPlansManagement />
       )}
 
       {activeTab === 'analytics' && (

@@ -648,6 +648,7 @@ export default function ProductDetail({ onNavigate = () => { }, onBack }) {
   });
 
   const [isPincodeValid, setIsPincodeValid] = useState(true);
+  const [pincodeError, setPincodeError] = useState('');
   const [deliveryEstimate, setDeliveryEstimate] = useState(() => {
     try {
       const savedPin = localStorage.getItem('mshoppy_user_pincode');
@@ -731,13 +732,15 @@ export default function ProductDetail({ onNavigate = () => { }, onBack }) {
   const handlePincodeCheck = (e) => {
     if (e) e.preventDefault();
     const cleanPin = pincode ? pincode.trim() : '';
-    if (!cleanPin || cleanPin.length !== 6 || !/^[1-9][0-9]{5}$/.test(cleanPin)) {
+    if (!/^\d{6}$/.test(cleanPin)) {
       triggerToast('Please enter a valid 6-digit Indian Pincode');
       setIsPincodeValid(false);
+      setPincodeError('Please enter a valid 6-digit pincode.');
       setDeliveryEstimate(null);
       return;
     }
     setIsPincodeValid(true);
+    setPincodeError('');
     setDeliveryEstimate(`Available for ${cleanPin}`);
     try {
       localStorage.setItem('mshoppy_user_pincode', cleanPin);
@@ -1814,6 +1817,7 @@ export default function ProductDetail({ onNavigate = () => { }, onBack }) {
                         const val = e.target.value.replace(/\D/g, '');
                         setPincode(val);
                         if (!isPincodeValid) setIsPincodeValid(true);
+                        if (pincodeError) setPincodeError('');
                         if (val.length < 6 && deliveryEstimate) {
                           setDeliveryEstimate(null);
                         }
@@ -1830,6 +1834,13 @@ export default function ProductDetail({ onNavigate = () => { }, onBack }) {
                     {deliveryEstimate ? 'Change' : 'Check'}
                   </button>
                 </form>
+
+                {pincodeError && (
+                  <p role="alert" className="text-xs font-semibold text-rose-600 flex items-center gap-1">
+                    <span className="material-symbols-outlined text-sm">error</span>
+                    <span>{pincodeError}</span>
+                  </p>
+                )}
 
                 {deliveryEstimate ? (
                   <div className="pt-2 border-t border-slate-100 flex flex-col gap-1.5 text-xs animate-in fade-in duration-200">

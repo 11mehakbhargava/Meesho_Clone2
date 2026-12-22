@@ -49,44 +49,44 @@ export default function DropshipperProfileView() {
 
   // Dropshipper UID & Basic Info
   const userUid = currentUser?.uid || currentUser?.id || '';
-  const dropshipperName = currentUser?.fullName || currentUser?.name || 'Verified Dropshipper';
-  const dropshipperEmail = currentUser?.email || 'partner@dropship.mshoppy.in';
+  const dropshipperName = currentUser?.fullName || currentUser?.name || '';
+  const dropshipperEmail = currentUser?.email || '';
 
   // 4-Step KYC Master Data State
   const [kycData, setKycData] = useState({
     // Step 1: Store & Channel
-    brandName: 'Aura Trends Luxe',
-    storeUrl: 'https://auratrends.shop',
-    platform: 'Shopify',
-    expectedOrders: '50 - 200 orders/month',
-    niche: ['Women Western Wear', 'Ethnic Sarees & Kurtis'],
+    brandName: '',
+    storeUrl: '',
+    platform: '',
+    expectedOrders: '',
+    niche: [],
 
     // Step 2: Identity & Tax / Compliance
     proprietorName: dropshipperName,
-    businessType: 'Individual Dropshipper',
-    phone: currentUser?.phone || '9876543210',
+    businessType: '',
+    phone: currentUser?.phone || '',
     email: dropshipperEmail,
-    panNumber: 'ABCDE1234F',
-    aadhaarNumber: '4829 1920 3810',
-    gstin: '29ABCDE1234F1Z5',
-    msmeNumber: 'UDYAM-KR-03-0019482',
-    panDocName: 'pan_card_verified.jpg',
-    aadhaarDocName: 'aadhaar_front_back.pdf',
-    businessRegDocName: 'gst_registration_reg06.pdf',
+    panNumber: '',
+    aadhaarNumber: '',
+    gstin: '',
+    msmeNumber: '',
+    panDocName: '',
+    aadhaarDocName: '',
+    businessRegDocName: '',
 
     // Step 3: Bank & Settlement Payouts
-    bankName: 'HDFC Bank',
+    bankName: '',
     accountHolder: dropshipperName,
-    accountNumber: '50100482910291',
-    ifscCode: 'HDFC0001248',
-    upiId: 'partner@okaxis',
+    accountNumber: '',
+    ifscCode: '',
+    upiId: '',
 
     // Step 4: Verification & Approval
-    applicationId: 'DSP-KYC-9421',
-    status: 'APPROVED',
-    approvedAt: '24 Oct 2026',
-    agreedTerms: true,
-    agreedRotPolicy: true
+    applicationId: '',
+    status: 'NOT_SUBMITTED',
+    approvedAt: '',
+    agreedTerms: false,
+    agreedRotPolicy: false
   });
 
   // Edit Buffer Form State
@@ -119,36 +119,50 @@ export default function DropshipperProfileView() {
       const panDocs = docs.pan || {};
       const taxDocs = docs.tax || {};
 
+      const rawStatus = (kycApp.status || prof.kycStatus || '').toUpperCase().trim();
+      const normalizedStatus = rawStatus === 'APPROVED'
+        ? 'APPROVED'
+        : rawStatus === 'REJECTED'
+          ? 'REJECTED'
+          : (rawStatus === 'PENDING' || rawStatus === 'UNDER REVIEW' || rawStatus === 'UNDER_REVIEW')
+            ? 'PENDING'
+            : (kycApp.id ? 'PENDING' : 'NOT_SUBMITTED');
+
+      const approvalDateRaw = kycApp.approvedAt || (normalizedStatus === 'APPROVED' ? (kycApp.updatedAt || kycApp.createdAt) : '');
+      const formattedApprovedAt = approvalDateRaw
+        ? new Date(approvalDateRaw).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' })
+        : '';
+
       const merged = {
-        brandName: prof.storeName || profBank.storeName || docs.brandName || docs.businessName || 'Aura Trends Luxe',
-        storeUrl: profBank.storeUrl || docs.storeUrl || 'https://auratrends.shop',
-        platform: profBank.platform || docs.platform || 'Shopify',
-        expectedOrders: docs.expectedOrders || '50 - 200 orders/month',
-        niche: Array.isArray(docs.niche) ? docs.niche : ['Women Western Wear', 'Ethnic Sarees & Kurtis'],
+        brandName: prof.storeName || profBank.storeName || docs.brandName || docs.businessName || '',
+        storeUrl: profBank.storeUrl || docs.storeUrl || '',
+        platform: profBank.platform || docs.platform || '',
+        expectedOrders: docs.expectedOrders || '',
+        niche: Array.isArray(docs.niche) ? docs.niche : [],
 
-        proprietorName: prof.fullName || docs.proprietorName || dropshipperName,
-        businessType: docs.businessType || 'Individual Dropshipper',
-        phone: prof.phone || docs.phone || currentUser?.phone || '9876543210',
-        email: prof.email || dropshipperEmail,
-        panNumber: prof.pan || panDocs.number || docs.panNumber || 'ABCDE1234F',
-        aadhaarNumber: docs.aadhaarNumber || '4829 1920 3810',
-        gstin: prof.gstin || taxDocs.gstin || docs.gstin || '29ABCDE1234F1Z5',
-        msmeNumber: taxDocs.msmeNumber || docs.msmeNumber || 'UDYAM-KR-03-0019482',
-        panDocName: docs.panFile?.name || 'pan_card_verified.jpg',
-        aadhaarDocName: docs.aadhaarFile?.name || 'aadhaar_front_back.pdf',
-        businessRegDocName: docs.businessRegFile?.name || 'gst_registration_reg06.pdf',
+        proprietorName: prof.fullName || docs.proprietorName || dropshipperName || '',
+        businessType: docs.businessType || docs.storeType || '',
+        phone: prof.phone || docs.phone || currentUser?.phone || '',
+        email: prof.email || docs.email || dropshipperEmail || '',
+        panNumber: prof.pan || panDocs.number || docs.panNumber || '',
+        aadhaarNumber: docs.aadhaarNumber || docs.aadhaar?.number || '',
+        gstin: prof.gstin || taxDocs.gstin || docs.gstin || '',
+        msmeNumber: taxDocs.msmeNumber || docs.msmeNumber || '',
+        panDocName: docs.panFile?.name || (typeof docs.panFile === 'string' ? docs.panFile : '') || '',
+        aadhaarDocName: docs.aadhaarFile?.name || (typeof docs.aadhaarFile === 'string' ? docs.aadhaarFile : '') || '',
+        businessRegDocName: docs.businessRegFile?.name || (typeof docs.businessRegFile === 'string' ? docs.businessRegFile : '') || '',
 
-        bankName: profBank.bankName || bankDocs.bankName || docs.bankName || 'HDFC Bank',
-        accountHolder: profBank.accountHolder || bankDocs.holderName || docs.accountHolder || prof.fullName || dropshipperName,
-        accountNumber: profBank.accountNumber || bankDocs.accountNumber || docs.accountNumber || '50100482910291',
-        ifscCode: (profBank.ifscCode || profBank.ifsc || bankDocs.ifsc || docs.ifscCode || 'HDFC0001248').toUpperCase(),
-        upiId: profBank.upiId || bankDocs.upiId || docs.upiId || 'partner@okaxis',
+        bankName: profBank.bankName || bankDocs.bankName || docs.bankName || '',
+        accountHolder: profBank.accountHolder || bankDocs.holderName || docs.accountHolder || prof.fullName || dropshipperName || '',
+        accountNumber: profBank.accountNumber || bankDocs.accountNumber || docs.accountNumber || '',
+        ifscCode: (profBank.ifscCode || profBank.ifsc || bankDocs.ifsc || docs.ifscCode || '').toUpperCase(),
+        upiId: profBank.upiId || bankDocs.upiId || docs.upiId || '',
 
-        applicationId: kycApp.id || 'DSP-KYC-9421',
-        status: (kycApp.status || prof.kycStatus || 'APPROVED').toUpperCase(),
-        approvedAt: kycApp.createdAt ? new Date(kycApp.createdAt).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' }) : '24 Oct 2026',
-        agreedTerms: true,
-        agreedRotPolicy: true
+        applicationId: kycApp.id || '',
+        status: normalizedStatus,
+        approvedAt: formattedApprovedAt,
+        agreedTerms: Boolean(kycApp.id || normalizedStatus !== 'NOT_SUBMITTED'),
+        agreedRotPolicy: Boolean(kycApp.id || normalizedStatus !== 'NOT_SUBMITTED')
       };
 
       setKycData(merged);
@@ -269,15 +283,21 @@ export default function DropshipperProfileView() {
     }
   };
 
+  const normalizedStatus = (kycData.status || '').toUpperCase();
+  const isApproved = normalizedStatus === 'APPROVED';
+  const isPending = normalizedStatus === 'PENDING';
+  const isRejected = normalizedStatus === 'REJECTED';
+  const kycBadgeLabel = isApproved ? 'Verified' : isPending ? 'Pending' : isRejected ? 'Rejected' : 'Not Submitted';
+
   return (
     <DashboardLayout
       menuItems={DROPSHIPPER_MENU}
       activeTab="view-profile"
       onTabChange={handleTabChange}
       roleName="DROPSHIPPER"
-      userName={dropshipperName}
+      userName={dropshipperName || 'Dropshipper'}
       pageTitle="Dropshipper Full Profile"
-      pageSubtitle="Complete 4-Step Verified Business, Legal, and Bank Settlement Records"
+      pageSubtitle="Complete 4-Step Business, Legal, and Bank Settlement Records"
       onLogout={handleLogout}
     >
       <div className="space-y-6 max-w-7xl mx-auto pb-12">
@@ -292,28 +312,54 @@ export default function DropshipperProfileView() {
             <div className="space-y-2">
               <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-emerald-500/20 border border-emerald-400/30 text-emerald-300 text-xs font-bold tracking-wide uppercase">
                 <BadgeCheck className="w-4 h-4 text-emerald-400" />
-                Verified B2B Dropshipper Profile
+                {isApproved
+                  ? 'Verified B2B Dropshipper Profile'
+                  : isPending
+                    ? 'KYC Pending Review'
+                    : isRejected
+                      ? 'KYC Action Required'
+                      : 'KYC Not Submitted'}
               </div>
               <h1 className="text-2xl sm:text-3xl font-black tracking-tight">
-                {kycData.brandName}
+                {kycData.brandName || dropshipperName || 'Dropshipper Profile'}
               </h1>
               <p className="text-xs sm:text-sm text-emerald-100/80 max-w-2xl leading-relaxed">
-                Your 4-step business KYC is approved. View all registered identification, GST/PAN compliance, store channel URLs, and payout bank accounts below.
+                {isApproved
+                  ? 'Your 4-step business KYC is approved. View all registered identification, GST/PAN compliance, store channel URLs, and payout bank accounts below.'
+                  : isPending
+                    ? 'Your 4-step business KYC application is currently under review by our verification desk.'
+                    : isRejected
+                      ? 'Your KYC submission requires updates. Please review and resubmit your verification details.'
+                      : 'No approved KYC record exists yet. Complete your 4-step business KYC to unlock catalog sync and automated payouts.'}
               </p>
               
               <div className="flex flex-wrap items-center gap-3 pt-2 text-xs">
                 <span className="flex items-center gap-1.5 bg-black/20 px-3 py-1 rounded-full text-emerald-200 font-mono">
                   <span>Application ID:</span>
-                  <strong>{kycData.applicationId}</strong>
+                  <strong>{kycData.applicationId || 'Not Submitted'}</strong>
                 </span>
-                <span className="flex items-center gap-1.5 bg-black/20 px-3 py-1 rounded-full text-emerald-200">
-                  <Clock className="w-3.5 h-3.5" />
-                  <span>Approved on: {kycData.approvedAt}</span>
-                </span>
-                <span className="flex items-center gap-1.5 bg-emerald-500/30 text-emerald-200 border border-emerald-400/40 px-3 py-1 rounded-full font-bold">
-                  <CheckCircle2 className="w-3.5 h-3.5" />
-                  Full Catalog & Instant Settlement Unlocked
-                </span>
+                {isApproved && kycData.approvedAt ? (
+                  <span className="flex items-center gap-1.5 bg-black/20 px-3 py-1 rounded-full text-emerald-200">
+                    <Clock className="w-3.5 h-3.5" />
+                    <span>Approved on: {kycData.approvedAt}</span>
+                  </span>
+                ) : (
+                  <span className="flex items-center gap-1.5 bg-amber-500/20 border border-amber-400/30 px-3 py-1 rounded-full text-amber-200 font-semibold">
+                    <Clock className="w-3.5 h-3.5" />
+                    <span>{isPending ? 'Pending Verification' : isRejected ? 'Verification Rejected' : 'Not Submitted'}</span>
+                  </span>
+                )}
+                {isApproved ? (
+                  <span className="flex items-center gap-1.5 bg-emerald-500/30 text-emerald-200 border border-emerald-400/40 px-3 py-1 rounded-full font-bold">
+                    <CheckCircle2 className="w-3.5 h-3.5" />
+                    Full Catalog & Instant Settlement Unlocked
+                  </span>
+                ) : (
+                  <span className="flex items-center gap-1.5 bg-white/10 text-emerald-100 border border-white/20 px-3 py-1 rounded-full font-bold">
+                    <AlertCircle className="w-3.5 h-3.5" />
+                    {isPending ? 'Verification In Progress' : 'KYC Verification Pending'}
+                  </span>
+                )}
               </div>
             </div>
 
@@ -406,8 +452,12 @@ export default function DropshipperProfileView() {
                   <div>
                     <h3 className="text-base font-black text-gray-900 flex items-center gap-2">
                       Step 1: Store & Channel Details
-                      <span className="text-[10px] font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-full">
-                        Verified
+                      <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full border ${
+                        isApproved
+                          ? 'text-emerald-700 bg-emerald-50 border-emerald-200'
+                          : 'text-amber-700 bg-amber-50 border-amber-200'
+                      }`}>
+                        {kycBadgeLabel}
                       </span>
                     </h3>
                     <p className="text-xs text-gray-500">Public brand identity & customer-facing channels</p>
@@ -426,15 +476,25 @@ export default function DropshipperProfileView() {
                       value={editForm.brandName}
                       onChange={(e) => setEditForm({ ...editForm, brandName: e.target.value })}
                       className="rounded-2xl border-gray-200 text-sm font-medium"
-                      placeholder="e.g. Aura Trends Luxe"
+                      placeholder="e.g. Your Store Name"
                       required
                     />
                   ) : (
                     <div className="p-3 bg-gray-50/80 rounded-2xl border border-gray-100 flex items-center justify-between">
-                      <span className="text-sm font-bold text-gray-900">{kycData.brandName}</span>
-                      <button type="button" onClick={() => handleCopy(kycData.brandName, 'brand')} className="text-gray-400 hover:text-gray-700">
-                        {copiedField === 'brand' ? <Check className="w-3.5 h-3.5 text-emerald-600" /> : <Copy className="w-3.5 h-3.5" />}
-                      </button>
+                      <span className={`text-sm font-bold ${kycData.brandName ? 'text-gray-900' : 'text-gray-400'}`}>
+                        {kycData.brandName || 'Not Provided'}
+                      </span>
+                      {kycData.brandName && (
+                        <button
+                          type="button"
+                          onClick={() => handleCopy(kycData.brandName, 'brand')}
+                          aria-label="Copy Store Brand Name"
+                          title="Copy Store Brand Name"
+                          className="text-gray-400 hover:text-gray-700 cursor-pointer"
+                        >
+                          {copiedField === 'brand' ? <Check className="w-3.5 h-3.5 text-emerald-600" /> : <Copy className="w-3.5 h-3.5" />}
+                        </button>
+                      )}
                     </div>
                   )}
                 </div>
@@ -454,19 +514,31 @@ export default function DropshipperProfileView() {
                     />
                   ) : (
                     <div className="p-3 bg-gray-50/80 rounded-2xl border border-gray-100 flex items-center justify-between">
-                      <a 
-                        href={kycData.storeUrl} 
-                        target="_blank" 
-                        rel="noreferrer" 
-                        className="text-sm font-semibold text-[#b7004d] hover:underline flex items-center gap-1.5 font-mono text-xs truncate"
-                      >
-                        <Globe className="w-3.5 h-3.5 shrink-0" />
-                        <span className="truncate">{kycData.storeUrl}</span>
-                        <ExternalLink className="w-3 h-3 shrink-0" />
-                      </a>
-                      <button type="button" onClick={() => handleCopy(kycData.storeUrl, 'url')} className="text-gray-400 hover:text-gray-700 shrink-0 ml-2">
-                        {copiedField === 'url' ? <Check className="w-3.5 h-3.5 text-emerald-600" /> : <Copy className="w-3.5 h-3.5" />}
-                      </button>
+                      {kycData.storeUrl ? (
+                        <>
+                          <a 
+                            href={kycData.storeUrl} 
+                            target="_blank" 
+                            rel="noreferrer" 
+                            className="text-sm font-semibold text-[#b7004d] hover:underline flex items-center gap-1.5 font-mono text-xs truncate"
+                          >
+                            <Globe className="w-3.5 h-3.5 shrink-0" />
+                            <span className="truncate">{kycData.storeUrl}</span>
+                            <ExternalLink className="w-3 h-3 shrink-0" />
+                          </a>
+                          <button
+                            type="button"
+                            onClick={() => handleCopy(kycData.storeUrl, 'url')}
+                            aria-label="Copy Store URL"
+                            title="Copy Store URL"
+                            className="text-gray-400 hover:text-gray-700 shrink-0 ml-2 cursor-pointer"
+                          >
+                            {copiedField === 'url' ? <Check className="w-3.5 h-3.5 text-emerald-600" /> : <Copy className="w-3.5 h-3.5" />}
+                          </button>
+                        </>
+                      ) : (
+                        <span className="text-sm font-medium text-gray-400">Not Provided</span>
+                      )}
                     </div>
                   )}
                 </div>
@@ -485,8 +557,8 @@ export default function DropshipperProfileView() {
                         placeholder="Shopify / WooCommerce"
                       />
                     ) : (
-                      <div className="p-3 bg-gray-50/80 rounded-2xl border border-gray-100 font-bold text-gray-800">
-                        {kycData.platform}
+                      <div className={`p-3 bg-gray-50/80 rounded-2xl border border-gray-100 font-bold ${kycData.platform ? 'text-gray-800' : 'text-gray-400'}`}>
+                        {kycData.platform || 'Not Provided'}
                       </div>
                     )}
                   </div>
@@ -495,8 +567,8 @@ export default function DropshipperProfileView() {
                     <Label className="text-[11px] font-bold text-gray-600 uppercase tracking-wider">
                       Expected Monthly Volume
                     </Label>
-                    <div className="p-3 bg-gray-50/80 rounded-2xl border border-gray-100 font-bold text-gray-800">
-                      {kycData.expectedOrders}
+                    <div className={`p-3 bg-gray-50/80 rounded-2xl border border-gray-100 font-bold ${kycData.expectedOrders ? 'text-gray-800' : 'text-gray-400'}`}>
+                      {kycData.expectedOrders || 'Not Provided'}
                     </div>
                   </div>
                 </div>
@@ -507,11 +579,15 @@ export default function DropshipperProfileView() {
                     Sourcing Product Niches
                   </Label>
                   <div className="flex flex-wrap gap-2">
-                    {kycData.niche.map((item, idx) => (
-                      <span key={idx} className="bg-pink-50 text-[#b7004d] border border-pink-200/80 px-2.5 py-1 rounded-xl font-bold text-[11px]">
-                        {item}
-                      </span>
-                    ))}
+                    {kycData.niche.length > 0 ? (
+                      kycData.niche.map((item, idx) => (
+                        <span key={idx} className="bg-pink-50 text-[#b7004d] border border-pink-200/80 px-2.5 py-1 rounded-xl font-bold text-[11px]">
+                          {item}
+                        </span>
+                      ))
+                    ) : (
+                      <span className="text-xs text-gray-400">Not Provided</span>
+                    )}
                   </div>
                 </div>
               </div>
@@ -529,8 +605,12 @@ export default function DropshipperProfileView() {
                   <div>
                     <h3 className="text-base font-black text-gray-900 flex items-center gap-2">
                       Step 2: Identification & Tax Compliance
-                      <span className="text-[10px] font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-full">
-                        Govt Verified
+                      <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full border ${
+                        isApproved
+                          ? 'text-emerald-700 bg-emerald-50 border-emerald-200'
+                          : 'text-amber-700 bg-amber-50 border-amber-200'
+                      }`}>
+                        {isApproved ? 'Govt Verified' : isPending ? 'Pending Review' : isRejected ? 'Rejected' : 'Not Submitted'}
                       </span>
                     </h3>
                     <p className="text-xs text-gray-500">PAN, Aadhaar, and GST registration records</p>
@@ -553,8 +633,8 @@ export default function DropshipperProfileView() {
                         required
                       />
                     ) : (
-                      <div className="p-3 bg-gray-50/80 rounded-2xl border border-gray-100 font-bold text-gray-900">
-                        {kycData.proprietorName}
+                      <div className={`p-3 bg-gray-50/80 rounded-2xl border border-gray-100 font-bold ${kycData.proprietorName ? 'text-gray-900' : 'text-gray-400'}`}>
+                        {kycData.proprietorName || 'Not Provided'}
                       </div>
                     )}
                   </div>
@@ -563,8 +643,8 @@ export default function DropshipperProfileView() {
                     <Label className="text-[11px] font-bold text-gray-600 uppercase tracking-wider">
                       Business Entity
                     </Label>
-                    <div className="p-3 bg-gray-50/80 rounded-2xl border border-gray-100 font-bold text-gray-800">
-                      {kycData.businessType}
+                    <div className={`p-3 bg-gray-50/80 rounded-2xl border border-gray-100 font-bold ${kycData.businessType ? 'text-gray-800' : 'text-gray-400'}`}>
+                      {kycData.businessType || 'Not Provided'}
                     </div>
                   </div>
                 </div>
@@ -584,8 +664,23 @@ export default function DropshipperProfileView() {
                       />
                     ) : (
                       <div className="p-3 bg-gray-50/80 rounded-2xl border border-gray-100 font-mono font-bold text-gray-900 flex items-center justify-between">
-                        <span>{kycData.panNumber}</span>
-                        <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
+                        <span className={kycData.panNumber ? 'text-gray-900' : 'text-gray-400 font-sans font-medium'}>
+                          {kycData.panNumber || 'Not Provided'}
+                        </span>
+                        <div className="flex items-center gap-1.5">
+                          {isApproved && kycData.panNumber && <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />}
+                          {kycData.panNumber && (
+                            <button
+                              type="button"
+                              onClick={() => handleCopy(kycData.panNumber, 'pan')}
+                              aria-label="Copy PAN"
+                              title="Copy PAN"
+                              className="text-gray-400 hover:text-gray-700 cursor-pointer"
+                            >
+                              {copiedField === 'pan' ? <Check className="w-3.5 h-3.5 text-emerald-600" /> : <Copy className="w-3.5 h-3.5" />}
+                            </button>
+                          )}
+                        </div>
                       </div>
                     )}
                   </div>
@@ -595,8 +690,10 @@ export default function DropshipperProfileView() {
                       Aadhaar Card Number
                     </Label>
                     <div className="p-3 bg-gray-50/80 rounded-2xl border border-gray-100 font-mono font-bold text-gray-900 flex items-center justify-between">
-                      <span>{kycData.aadhaarNumber}</span>
-                      <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
+                      <span className={kycData.aadhaarNumber ? 'text-gray-900' : 'text-gray-400 font-sans font-medium'}>
+                        {kycData.aadhaarNumber || 'Not Provided'}
+                      </span>
+                      {isApproved && kycData.aadhaarNumber && <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />}
                     </div>
                   </div>
                 </div>
@@ -615,7 +712,7 @@ export default function DropshipperProfileView() {
                         maxLength={15}
                       />
                     ) : (
-                      <div className="p-3 bg-gray-50/80 rounded-2xl border border-gray-100 font-mono font-bold text-gray-900">
+                      <div className={`p-3 bg-gray-50/80 rounded-2xl border border-gray-100 font-mono font-bold ${kycData.gstin ? 'text-gray-900' : 'text-gray-400 font-sans font-medium'}`}>
                         {kycData.gstin || 'Not Provided'}
                       </div>
                     )}
@@ -625,8 +722,8 @@ export default function DropshipperProfileView() {
                     <Label className="text-[11px] font-bold text-gray-600 uppercase tracking-wider">
                       MSME Udyam Number
                     </Label>
-                    <div className="p-3 bg-gray-50/80 rounded-2xl border border-gray-100 font-mono font-bold text-gray-900">
-                      {kycData.msmeNumber || 'UDYAM-KR-03-0019482'}
+                    <div className={`p-3 bg-gray-50/80 rounded-2xl border border-gray-100 font-mono font-bold ${kycData.msmeNumber ? 'text-gray-900' : 'text-gray-400 font-sans font-medium'}`}>
+                      {kycData.msmeNumber || 'Not Provided'}
                     </div>
                   </div>
                 </div>
@@ -635,14 +732,18 @@ export default function DropshipperProfileView() {
                 <div className="pt-2 border-t border-gray-100 space-y-2">
                   <span className="text-[11px] font-bold text-gray-500 uppercase tracking-wider">Attached Verification Proofs</span>
                   <div className="flex flex-wrap gap-2">
-                    <div className="flex items-center gap-1.5 bg-gray-50 border border-gray-200 px-3 py-1.5 rounded-xl text-gray-700 text-xs">
-                      <FileText className="w-3.5 h-3.5 text-indigo-600" />
-                      <span>{kycData.panDocName}</span>
-                    </div>
-                    <div className="flex items-center gap-1.5 bg-gray-50 border border-gray-200 px-3 py-1.5 rounded-xl text-gray-700 text-xs">
-                      <FileText className="w-3.5 h-3.5 text-indigo-600" />
-                      <span>{kycData.aadhaarDocName}</span>
-                    </div>
+                    {[kycData.panDocName, kycData.aadhaarDocName, kycData.businessRegDocName].filter(Boolean).length > 0 ? (
+                      [kycData.panDocName, kycData.aadhaarDocName, kycData.businessRegDocName]
+                        .filter(Boolean)
+                        .map((docName, idx) => (
+                          <div key={idx} className="flex items-center gap-1.5 bg-gray-50 border border-gray-200 px-3 py-1.5 rounded-xl text-gray-700 text-xs">
+                            <FileText className="w-3.5 h-3.5 text-indigo-600" />
+                            <span>{docName}</span>
+                          </div>
+                        ))
+                    ) : (
+                      <span className="text-xs text-gray-400">Not Provided</span>
+                    )}
                   </div>
                 </div>
               </div>
@@ -660,8 +761,12 @@ export default function DropshipperProfileView() {
                   <div>
                     <h3 className="text-base font-black text-gray-900 flex items-center gap-2">
                       Step 3: Bank & Settlement Payouts
-                      <span className="text-[10px] font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-full">
-                        Active For Payouts
+                      <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full border ${
+                        isApproved && kycData.accountNumber
+                          ? 'text-emerald-700 bg-emerald-50 border-emerald-200'
+                          : 'text-amber-700 bg-amber-50 border-amber-200'
+                      }`}>
+                        {isApproved && kycData.accountNumber ? 'Active For Payouts' : isPending ? 'Pending Verification' : 'Not Submitted'}
                       </span>
                     </h3>
                     <p className="text-xs text-gray-500">Margin withdrawals & auto-settlement destination</p>
@@ -684,8 +789,8 @@ export default function DropshipperProfileView() {
                         required
                       />
                     ) : (
-                      <div className="p-3 bg-gray-50/80 rounded-2xl border border-gray-100 font-bold text-gray-900">
-                        {kycData.bankName}
+                      <div className={`p-3 bg-gray-50/80 rounded-2xl border border-gray-100 font-bold ${kycData.bankName ? 'text-gray-900' : 'text-gray-400'}`}>
+                        {kycData.bankName || 'Not Provided'}
                       </div>
                     )}
                   </div>
@@ -702,8 +807,8 @@ export default function DropshipperProfileView() {
                         required
                       />
                     ) : (
-                      <div className="p-3 bg-gray-50/80 rounded-2xl border border-gray-100 font-bold text-gray-900">
-                        {kycData.accountHolder}
+                      <div className={`p-3 bg-gray-50/80 rounded-2xl border border-gray-100 font-bold ${kycData.accountHolder ? 'text-gray-900' : 'text-gray-400'}`}>
+                        {kycData.accountHolder || 'Not Provided'}
                       </div>
                     )}
                   </div>
@@ -724,10 +829,20 @@ export default function DropshipperProfileView() {
                       />
                     ) : (
                       <div className="p-3 bg-gray-50/80 rounded-2xl border border-gray-100 font-mono font-bold text-gray-900 flex items-center justify-between">
-                        <span>{kycData.accountNumber}</span>
-                        <button type="button" onClick={() => handleCopy(kycData.accountNumber, 'acc')} className="text-gray-400 hover:text-gray-700">
-                          {copiedField === 'acc' ? <Check className="w-3.5 h-3.5 text-emerald-600" /> : <Copy className="w-3.5 h-3.5" />}
-                        </button>
+                        <span className={kycData.accountNumber ? 'text-gray-900' : 'text-gray-400 font-sans font-medium'}>
+                          {kycData.accountNumber || 'Not Provided'}
+                        </span>
+                        {kycData.accountNumber && (
+                          <button
+                            type="button"
+                            onClick={() => handleCopy(kycData.accountNumber, 'acc')}
+                            aria-label="Copy Bank Account Number"
+                            title="Copy Bank Account Number"
+                            className="text-gray-400 hover:text-gray-700 cursor-pointer"
+                          >
+                            {copiedField === 'acc' ? <Check className="w-3.5 h-3.5 text-emerald-600" /> : <Copy className="w-3.5 h-3.5" />}
+                          </button>
+                        )}
                       </div>
                     )}
                   </div>
@@ -745,10 +860,20 @@ export default function DropshipperProfileView() {
                       />
                     ) : (
                       <div className="p-3 bg-gray-50/80 rounded-2xl border border-gray-100 font-mono font-bold text-gray-900 flex items-center justify-between">
-                        <span>{kycData.ifscCode}</span>
-                        <button type="button" onClick={() => handleCopy(kycData.ifscCode, 'ifsc')} className="text-gray-400 hover:text-gray-700">
-                          {copiedField === 'ifsc' ? <Check className="w-3.5 h-3.5 text-emerald-600" /> : <Copy className="w-3.5 h-3.5" />}
-                        </button>
+                        <span className={kycData.ifscCode ? 'text-gray-900' : 'text-gray-400 font-sans font-medium'}>
+                          {kycData.ifscCode || 'Not Provided'}
+                        </span>
+                        {kycData.ifscCode && (
+                          <button
+                            type="button"
+                            onClick={() => handleCopy(kycData.ifscCode, 'ifsc')}
+                            aria-label="Copy IFSC Code"
+                            title="Copy IFSC Code"
+                            className="text-gray-400 hover:text-gray-700 cursor-pointer"
+                          >
+                            {copiedField === 'ifsc' ? <Check className="w-3.5 h-3.5 text-emerald-600" /> : <Copy className="w-3.5 h-3.5" />}
+                          </button>
+                        )}
                       </div>
                     )}
                   </div>
@@ -764,14 +889,24 @@ export default function DropshipperProfileView() {
                       value={editForm.upiId}
                       onChange={(e) => setEditForm({ ...editForm, upiId: e.target.value })}
                       className="rounded-2xl border-gray-200 text-sm font-medium font-mono text-xs"
-                      placeholder="e.g. partner@okaxis"
+                      placeholder="e.g. yourname@okbank"
                     />
                   ) : (
                     <div className="p-3 bg-gray-50/80 rounded-2xl border border-gray-100 font-mono font-bold text-gray-900 flex items-center justify-between">
-                      <span>{kycData.upiId}</span>
-                      <button type="button" onClick={() => handleCopy(kycData.upiId, 'upi')} className="text-gray-400 hover:text-gray-700">
-                        {copiedField === 'upi' ? <Check className="w-3.5 h-3.5 text-emerald-600" /> : <Copy className="w-3.5 h-3.5" />}
-                      </button>
+                      <span className={kycData.upiId ? 'text-gray-900' : 'text-gray-400 font-sans font-medium'}>
+                        {kycData.upiId || 'Not Provided'}
+                      </span>
+                      {kycData.upiId && (
+                        <button
+                          type="button"
+                          onClick={() => handleCopy(kycData.upiId, 'upi')}
+                          aria-label="Copy UPI ID"
+                          title="Copy UPI ID"
+                          className="text-gray-400 hover:text-gray-700 cursor-pointer"
+                        >
+                          {copiedField === 'upi' ? <Check className="w-3.5 h-3.5 text-emerald-600" /> : <Copy className="w-3.5 h-3.5" />}
+                        </button>
+                      )}
                     </div>
                   )}
                 </div>
@@ -790,8 +925,12 @@ export default function DropshipperProfileView() {
                   <div>
                     <h3 className="text-base font-black text-gray-900 flex items-center gap-2">
                       Step 4: Platform Agreement & Terms
-                      <span className="text-[10px] font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-full">
-                        Signed
+                      <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full border ${
+                        kycData.agreedTerms
+                          ? 'text-emerald-700 bg-emerald-50 border-emerald-200'
+                          : 'text-amber-700 bg-amber-50 border-amber-200'
+                      }`}>
+                        {kycData.agreedTerms ? 'Signed' : 'Not Submitted'}
                       </span>
                     </h3>
                     <p className="text-xs text-gray-500">B2B platform rules, liability & privacy compliance</p>
@@ -800,22 +939,46 @@ export default function DropshipperProfileView() {
               </div>
 
               <div className="space-y-4 text-xs">
-                <div className="p-4 rounded-2xl bg-emerald-50/60 border border-emerald-200/80 flex items-start gap-3">
-                  <CheckCircle2 className="w-4 h-4 text-emerald-600 mt-0.5 shrink-0" />
+                <div className={`p-4 rounded-2xl border flex items-start gap-3 ${
+                  kycData.agreedTerms
+                    ? 'bg-emerald-50/60 border-emerald-200/80'
+                    : 'bg-gray-50 border-gray-200/80'
+                }`}>
+                  {kycData.agreedTerms ? (
+                    <CheckCircle2 className="w-4 h-4 text-emerald-600 mt-0.5 shrink-0" />
+                  ) : (
+                    <Clock className="w-4 h-4 text-amber-600 mt-0.5 shrink-0" />
+                  )}
                   <div>
-                    <h5 className="font-bold text-emerald-900">B2B Dropshipper Service Terms Accepted</h5>
-                    <p className="text-[11px] text-emerald-800/80 mt-0.5">
-                      Signed electronically during 4-step onboarding. Grants wholesale sourcing rights and automated margin payouts.
+                    <h5 className={`font-bold ${kycData.agreedTerms ? 'text-emerald-900' : 'text-gray-800'}`}>
+                      {kycData.agreedTerms ? 'B2B Dropshipper Service Terms Accepted' : 'B2B Dropshipper Service Terms Pending'}
+                    </h5>
+                    <p className={`text-[11px] mt-0.5 ${kycData.agreedTerms ? 'text-emerald-800/80' : 'text-gray-500'}`}>
+                      {kycData.agreedTerms
+                        ? 'Signed electronically during 4-step onboarding. Grants wholesale sourcing rights and automated margin payouts.'
+                        : 'Complete the 4-step KYC onboarding to review and accept the service terms.'}
                     </p>
                   </div>
                 </div>
 
-                <div className="p-4 rounded-2xl bg-emerald-50/60 border border-emerald-200/80 flex items-start gap-3">
-                  <CheckCircle2 className="w-4 h-4 text-emerald-600 mt-0.5 shrink-0" />
+                <div className={`p-4 rounded-2xl border flex items-start gap-3 ${
+                  kycData.agreedRotPolicy
+                    ? 'bg-emerald-50/60 border-emerald-200/80'
+                    : 'bg-gray-50 border-gray-200/80'
+                }`}>
+                  {kycData.agreedRotPolicy ? (
+                    <CheckCircle2 className="w-4 h-4 text-emerald-600 mt-0.5 shrink-0" />
+                  ) : (
+                    <Clock className="w-4 h-4 text-amber-600 mt-0.5 shrink-0" />
+                  )}
                   <div>
-                    <h5 className="font-bold text-emerald-900">ROT (Reverse Order Transfer) Policy Binding</h5>
-                    <p className="text-[11px] text-emerald-800/80 mt-0.5">
-                      Compliant with customer return margin debit and 7-day dispute escalation protocols.
+                    <h5 className={`font-bold ${kycData.agreedRotPolicy ? 'text-emerald-900' : 'text-gray-800'}`}>
+                      {kycData.agreedRotPolicy ? 'ROT (Reverse Order Transfer) Policy Binding' : 'ROT (Reverse Order Transfer) Policy Pending'}
+                    </h5>
+                    <p className={`text-[11px] mt-0.5 ${kycData.agreedRotPolicy ? 'text-emerald-800/80' : 'text-gray-500'}`}>
+                      {kycData.agreedRotPolicy
+                        ? 'Compliant with customer return margin debit and 7-day dispute escalation protocols.'
+                        : 'Pending acceptance during 4-step KYC registration.'}
                     </p>
                   </div>
                 </div>

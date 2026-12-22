@@ -188,6 +188,38 @@ export const getSupplierProducts = async (req, res, next) => {
   }
 };
 
+// Enforce Admin-approved KYCApplication as the single source of truth before publishing listings
+const getSupplierKycGateRejection = async (supplierId, { bulk = false } = {}) => {
+  const kycApplication = await prisma.kYCApplication.findFirst({
+    where: {
+      userId: supplierId,
+      type: 'supplier',
+    },
+    orderBy: { createdAt: 'desc' },
+  });
+
+  const isKycApproved = kycApplication?.status === 'APPROVED';
+  if (isKycApproved) {
+    return null;
+  }
+
+  const kycStatus = kycApplication?.status || 'NOT_SUBMITTED';
+  const targetLabel = bulk ? 'bulk listings' : 'listings';
+  return {
+    success: false,
+    error: 'KYC_REQUIRED',
+    kycStatus,
+    message:
+      kycStatus === 'PENDING' || kycStatus === 'UNDER_REVIEW'
+        ? `KYC Verification Pending: Your business KYC is under review by compliance. You can publish ${bulk ? 'bulk ' : 'live '}listings once approved.`
+        : kycStatus === 'REJECTED'
+        ? `KYC Verification Rejected: Please update and re-submit your business documents in KYC Hub to publish ${targetLabel}.`
+        : bulk
+        ? 'KYC Verification Required: You must complete business KYC verification before publishing bulk listings.'
+        : 'KYC Verification Required: You must complete business KYC verification (GSTIN, PAN & Bank Details) before publishing live products.',
+  };
+};
+
 /**
  * 3. Add a New Product (with Image Upload support)
  * POST /api/supplier/products
@@ -222,31 +254,10 @@ export const addProduct = async (req, res, next) => {
       });
     }
 
-    // KYC Compliance Gate: Supplier must have approved KYC application or verified business credentials
-    const kycApplication = await prisma.kYCApplication.findFirst({
-      where: {
-        userId: supplierId,
-        type: 'supplier',
-      },
-      orderBy: { createdAt: 'desc' },
-    });
-
-    const isKycApproved = kycApplication?.status === 'APPROVED';
-    const hasVerifiedTaxProfile = Boolean(supplierProfile.gstin && supplierProfile.bankDetails);
-
-    if (!isKycApproved && !hasVerifiedTaxProfile) {
-      const kycStatus = kycApplication?.status || 'NOT_SUBMITTED';
-      return res.status(403).json({
-        success: false,
-        error: 'KYC_REQUIRED',
-        kycStatus,
-        message:
-          kycStatus === 'PENDING' || kycStatus === 'UNDER_REVIEW'
-            ? 'KYC Verification Pending: Your business KYC is under review by compliance. You can publish live listings once approved.'
-            : kycStatus === 'REJECTED'
-            ? 'KYC Verification Rejected: Please update and re-submit your business documents in KYC Hub to publish listings.'
-            : 'KYC Verification Required: You must complete business KYC verification (GSTIN, PAN & Bank Details) before publishing live products.',
-      });
+    // KYC Compliance Gate: Supplier must have an Admin-approved KYC application
+    const kycRejection = await getSupplierKycGateRejection(supplierId);
+    if (kycRejection) {
+      return res.status(403).json(kycRejection);
     }
 
     const {
@@ -1097,20 +1108,10 @@ export const bulkUploadProducts = async (req, res, next) => {
       });
     }
 
-    // Check KYC
-    const kycApplication = await prisma.kYCApplication.findFirst({
-      where: { userId: supplierId, type: 'supplier' },
-      orderBy: { createdAt: 'desc' },
-    });
-    const isKycApproved = kycApplication?.status === 'APPROVED';
-    const hasVerifiedTaxProfile = Boolean(supplierProfile.gstin && supplierProfile.bankDetails);
-
-    if (!isKycApproved && !hasVerifiedTaxProfile) {
-      return res.status(403).json({
-        success: false,
-        error: 'KYC_REQUIRED',
-        message: 'KYC Verification Required: You must complete business verification before publishing bulk listings.',
-      });
+    // KYC Compliance Gate: Supplier must have an Admin-approved KYC application
+    const kycRejection = await getSupplierKycGateRejection(supplierId, { bulk: true });
+    if (kycRejection) {
+      return res.status(403).json(kycRejection);
     }
 
     const { products: rawProducts } = req.body;

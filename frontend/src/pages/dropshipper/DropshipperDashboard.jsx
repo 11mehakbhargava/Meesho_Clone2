@@ -191,7 +191,7 @@ export default function DropshipperDashboard() {
         const payload = res.data || res;
         setDashboardData(payload);
         if (isManualRefresh) {
-          toast.success('Live Sync Complete', { description: 'Dashboard metrics refreshed from PostgreSQL database.' });
+          toast.success('Live Sync Complete', { description: 'Latest platform metrics refreshed.' });
         }
       }
     } catch (err) {
@@ -317,6 +317,7 @@ export default function DropshipperDashboard() {
     kycRemoteApp?.status === 'APPROVED' ||
     kycRemoteApp?.status === 'Approved'
   );
+  const isKycApproved = isKycCompleted;
   const isKycPending = Boolean(
     !isKycCompleted && (
       kycStatus === 'PENDING' || 
@@ -776,7 +777,7 @@ export default function DropshipperDashboard() {
     }
   };
 
-  const dropshipperName = currentUser?.fullName || "Verified Dropshipper";
+  const dropshipperName = currentUser?.storeName || currentUser?.fullName || currentUser?.email || "Dropshipper";
   const dropshipperEmail = currentUser?.email || "partner@auratrends.shop";
   const userUid = currentUser?.uid || currentUser?.id || "N/A";
 
@@ -1237,7 +1238,7 @@ export default function DropshipperDashboard() {
                             type="text"
                             value={profileForm.fullName}
                             onChange={(e) => setProfileForm({ ...profileForm, fullName: e.target.value })}
-                            placeholder="e.g. Kunal Sikarwar"
+                            placeholder="e.g. Store Owner Name"
                             className="h-11 rounded-2xl border-gray-200 focus:border-[#b7004d] focus:ring-[#b7004d]/20 text-sm font-medium"
                             required
                           />
@@ -1356,14 +1357,14 @@ export default function DropshipperDashboard() {
               <div className="space-y-1">
                 <div className="flex items-center gap-2 flex-wrap">
                   <h2 className="text-lg sm:text-xl font-black text-gray-900 tracking-tight">
-                    Welcome back, {dashboardData?.partner?.storeName || dashboardData?.partner?.fullName || currentUser?.storeName || currentUser?.fullName || 'Dropship Partner'}
+                    Welcome back, {dashboardData?.partner?.storeName || dashboardData?.partner?.fullName || currentUser?.storeName || currentUser?.fullName || currentUser?.email || 'Dropship Partner'}
                   </h2>
                   <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-extrabold uppercase bg-pink-100 text-[#b7004d] border border-pink-200">
                     <Sparkles className="w-3 h-3" /> Dropshipper
                   </span>
                 </div>
                 <p className="text-xs text-gray-500">
-                  Master Executive Hub • Real-time PostgreSQL database metrics & order synchronization
+                  Master Executive Hub • Real-time platform metrics & order synchronization
                 </p>
               </div>
 
@@ -1376,7 +1377,7 @@ export default function DropshipperDashboard() {
                   className="h-10 px-4 rounded-2xl border-gray-200 hover:border-[#b7004d]/40 text-xs font-bold text-gray-700 hover:text-[#b7004d] gap-2 cursor-pointer transition-all bg-white shadow-sm"
                 >
                   <RefreshCw className={`w-3.5 h-3.5 ${isRefreshingDashboard ? 'animate-spin text-[#b7004d]' : ''}`} />
-                  <span>{isRefreshingDashboard ? 'Syncing DB...' : 'Sync PostgreSQL'}</span>
+                  <span>{isRefreshingDashboard ? 'Syncing...' : 'Sync Data'}</span>
                 </Button>
                 <Button
                   size="sm"
@@ -1498,27 +1499,29 @@ export default function DropshipperDashboard() {
 
               {/* Card 3: ROT Return Shield */}
               <div className="bg-white rounded-3xl p-6 border border-gray-100 shadow-sm hover:shadow-md transition-shadow">
-                <div className="flex items-center justify-between">
+                <div className="flex items-center justify-between gap-2">
                   <span className="text-xs font-bold text-gray-500 uppercase tracking-wider">ROT Shield Protection</span>
-                  <div className="w-10 h-10 rounded-2xl bg-blue-50 text-blue-600 flex items-center justify-center">
+                  <div className={`w-10 h-10 rounded-2xl flex items-center justify-center shrink-0 ${isKycApproved ? 'bg-blue-50 text-blue-600' : 'bg-gray-100 text-gray-400'}`}>
                     <ShieldCheck className="w-5 h-5" />
                   </div>
                 </div>
                 <div className="mt-4">
-                  <h3 className="text-2xl sm:text-3xl font-black text-gray-900">
-                    {dashboardData?.kpis?.rotShieldPercent || 100}%
+                  <h3 className={`text-2xl sm:text-3xl font-black ${isKycApproved ? 'text-gray-900' : 'text-gray-400'}`}>
+                    {isKycApproved ? `${dashboardData?.kpis?.rotShieldPercent || 100}%` : 'Inactive'}
                   </h3>
-                  <p className="text-xs text-emerald-600 font-semibold mt-2">
-                    {dashboardData?.kpis?.rotTierName || 'Platinum 100% Shield'} (Zero damage loss)
+                  <p className={`text-xs font-semibold mt-2 ${isKycApproved ? 'text-emerald-600' : 'text-amber-600'}`}>
+                    {isKycApproved
+                      ? `${dashboardData?.kpis?.rotTierName || 'Platinum 100% Shield'} (Zero damage loss)`
+                      : 'Locked until KYC'}
                   </p>
                 </div>
               </div>
 
               {/* Card 4: Available Wallet Balance */}
               <div className="bg-white rounded-3xl p-6 border border-gray-100 shadow-sm hover:shadow-md transition-shadow">
-                <div className="flex items-center justify-between">
-                  <span className="text-xs font-bold text-gray-500 uppercase tracking-wider">Available Wallet Balance</span>
-                  <div className="w-10 h-10 rounded-2xl bg-purple-50 text-purple-600 flex items-center justify-center">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-xs font-bold text-gray-500 uppercase tracking-wider min-w-0 pr-2">Available Wallet Balance</span>
+                  <div className="w-10 h-10 rounded-2xl bg-purple-50 text-purple-600 flex items-center justify-center shrink-0">
                     <Wallet className="w-5 h-5" />
                   </div>
                 </div>
@@ -1687,7 +1690,7 @@ export default function DropshipperDashboard() {
                   <div className="flex items-center gap-2">
                     <h3 className="text-lg font-bold text-gray-900">Recent Customer Orders</h3>
                     <span className="text-[11px] font-bold px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200">
-                      PostgreSQL Live
+                      Live
                     </span>
                   </div>
                   <p className="text-xs text-gray-500 mt-0.5">Real-time fulfillment tracking through verified suppliers and 3PL couriers</p>

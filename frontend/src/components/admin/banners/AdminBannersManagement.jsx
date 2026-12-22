@@ -4,6 +4,7 @@ import axios from 'axios';
 import { auth } from '../../../utils/firebase';
 import { useSelector } from 'react-redux';
 import { toast } from 'sonner';
+import { confirmAction } from '../../../utils/adminSwal';
 import { Plus, Image } from 'lucide-react';
 import { Button } from '../../ui/button';
 
@@ -162,11 +163,13 @@ export default function AdminBannersManagement() {
   };
 
   const handleDeleteBanner = async (banner) => {
-    if (
-      !window.confirm(`Are you sure you want to delete banner "${banner.title}"?`)
-    ) {
-      return;
-    }
+    const confirmed = await confirmAction({
+      title: 'Delete Banner',
+      text: `Are you sure you want to delete banner "${banner.title}"?`,
+      confirmButtonText: 'Delete',
+      danger: true,
+    });
+    if (!confirmed) return;
 
     try {
       const token = await getAuthToken();
@@ -254,9 +257,12 @@ export default function AdminBannersManagement() {
       {/* 5. Modal */}
       <BannerFormModal
         isOpen={modalOpen}
-        onClose={() => setModalOpen(false)}
+        onClose={() => {
+          setModalOpen(false);
+          setEditingBanner(null);
+        }}
         onSubmit={handleModalSubmit}
-        editingBanner={editingBanner}
+        initialData={editingBanner}
         isSubmitting={isSubmitting}
       />
     </div>

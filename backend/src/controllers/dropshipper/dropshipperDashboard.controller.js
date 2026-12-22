@@ -148,7 +148,7 @@ export const getDropshipperDashboardOverview = async (req, res) => {
     const partnerData = {
       firebaseUid,
       fullName: profile?.fullName || 'Dropshipper Partner',
-      storeName: profile?.storeName || kycRecord?.businessName || 'Kunal Retail Store',
+      storeName: profile?.storeName || kycRecord?.businessName || null,
       email: profile?.email || '',
       phone: profile?.phone || '',
       avatarUrl: profile?.avatarUrl || null,
@@ -168,8 +168,8 @@ export const getDropshipperDashboardOverview = async (req, res) => {
       inTransitCount,
       deliveredCount,
       cancelledCount,
-      rotShieldPercent: 100,   // Zero Damage Return Liability
-      rotTierName: 'Platinum 100% Shield',
+      rotShieldPercent: isKycVerified ? 100 : 0,   // Zero Damage Return Liability (after KYC)
+      rotTierName: isKycVerified ? 'Platinum 100% Shield' : 'Locked until KYC',
       totalTicketsCount,
       openTicketsCount,
       resolvedTicketsCount,

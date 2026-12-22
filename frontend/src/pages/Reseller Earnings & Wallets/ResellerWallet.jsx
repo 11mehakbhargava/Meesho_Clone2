@@ -1,98 +1,207 @@
 import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { useSelector } from 'react-redux';
+import { onAuthStateChanged } from 'firebase/auth';
 import NavDrawer from '../../components/NavDrawer';
 import AppBottomNav from '../../components/AppBottomNav';
 import { getStoredReseller, fetchResellerProfile } from '../../services/resellerAuthService';
 import { getOrders } from '../../services/ecommerceService';
+import { API_V1_BASE } from '../../config/apiConfig';
+import { auth } from '../../utils/firebase';
+import { resolveClientAuthToken } from '../../utils/authToken';
 
 export default function ResellerWallet() {
   const navigate = useNavigate();
   const [isDrawerOpen, setIsDrawerOpen] = useState(false);
 
+  const reduxUser = useSelector((state) => state.user?.currentUser);
+  const reduxAuthenticated = useSelector((state) => state.user?.isAuthenticated);
+
   // 1. Dynamic States
-  const [balance, setBalance] = useState(0);
-  const [pendingAmount, setPendingAmount] = useState(0);
+  const [balance, setBalance] = useState(() => {
+    const stored = getStoredReseller()?.wallet?.balance;
+    return typeof stored === 'number' ? stored : 0;
+  });
+  const [pendingAmount, setPendingAmount] = useState(() => {
+    const stored = getStoredReseller()?.wallet?.pendingAmount;
+    return typeof stored === 'number' ? stored : 0;
+  });
   const [activeTab, setActiveTab] = useState('all'); // 'all' | 'pending' | 'paid'
-  const [resellerUser, setResellerUser] = useState(null);
+  const [resellerUser, setResellerUser] = useState(() => getStoredReseller()?.user || null);
+  const [firebaseUser, setFirebaseUser] = useState(() => auth?.currentUser || null);
   const [orders, setOrders] = useState([]);
   const [deliveredCount, setDeliveredCount] = useState(0);
-  // 2. Transactions Data (Dynamic from live database orders)
+  // 2. Transactions Data (Dynamic from live database wallet & orders)
   const [transactions, setTransactions] = useState([]);
 
-  // Dynamic Next Payout Date (Upcoming Wednesday)
+  const activeUser = resellerUser || reduxUser || firebaseUser;
+  const isLoggedIn = Boolean(activeUser || reduxAuthenticated);
+  const accountLabel =
+    activeUser?.fullName ||
+    activeUser?.name ||
+    activeUser?.displayName ||
+    activeUser?.phone ||
+    activeUser?.phoneNumber ||
+    activeUser?.email ||
+    'Reseller Partner';
+
+  // Dynamic Next Payout Date (T+7 Business Days)
   const getNextPayoutDate = () => {
-    const today = new Date();
-    const nextWed = new Date(today);
-    const dayOfWeek = today.getDay();
-    const daysUntilNext = (3 - dayOfWeek + 7) % 7 || 7;
-    nextWed.setDate(today.getDate() + daysUntilNext);
-    return nextWed.toLocaleDateString('en-IN', { day: 'numeric', month: 'short' });
+    const target = new Date();
+    let businessDaysAdded = 0;
+    while (businessDaysAdded < 7) {
+      target.setDate(target.getDate() + 1);
+      const day = target.getDay();
+      if (day !== 0 && day !== 6) businessDaysAdded += 1;
+    }
+    return target.toLocaleDateString('en-IN', { day: 'numeric', month: 'short' });
   };
 
   useEffect(() => {
-    // 1. Load from storage immediately
-    const session = getStoredReseller();
-    if (session) {
-      Promise.resolve().then(() => {
-        if (session.user) setResellerUser(session.user);
-        if (session.wallet) {
-          if (typeof session.wallet.balance === 'number') setBalance(session.wallet.balance);
-          if (typeof session.wallet.pendingAmount === 'number') setPendingAmount(session.wallet.pendingAmount);
+    if (!auth) return undefined;
+    const unsubscribe = onAuthStateChanged(auth, (user) => {
+      setFirebaseUser(user || null);
+    });
+    return () => unsubscribe();
+  }, []);
+
+  useEffect(() => {
+    let isMounted = true;
+
+    async function loadWalletAndOrders() {
+      let walletLoaded = false;
+
+      try {
+        if (auth?.authStateReady) {
+          await auth.authStateReady().catch(() => {});
         }
-      });
+        let token = '';
+        if (auth?.currentUser) {
+          token = await auth.currentUser.getIdToken().catch(() => '');
+        }
+        if (!token) {
+          token = await resolveClientAuthToken('affiliate');
+        }
+
+        if (token) {
+          const res = await fetch(`${API_V1_BASE}/wallet`, {
+            headers: { Authorization: `Bearer ${token}` },
+          });
+          if (res.ok) {
+            const payload = await res.json().catch(() => null);
+            const walletData =
+              payload?.data ||
+              payload?.wallet ||
+              (typeof payload?.balance === 'number' ? payload : null);
+            if (isMounted && walletData) {
+              walletLoaded = true;
+              setBalance(Number(walletData.balance || 0));
+              setPendingAmount(Number(walletData.pending ?? walletData.pendingAmount ?? 0));
+
+              if (Array.isArray(walletData.transactions)) {
+                const mappedWalletTx = walletData.transactions.map((t) => {
+                  const desc = t.description || '';
+                  const isReversal = t.type === 'reversal' || /revers|return|cancel/i.test(desc);
+                  const isDebit = t.type === 'debit' || isReversal;
+                  const isPending =
+                    t.withdrawalStatus === 'PENDING' || /pending/i.test(t.withdrawalStatus || '');
+                  const rawAmount = Number(t.amount || 0);
+                  return {
+                    id: t.id,
+                    orderId: t.orderId
+                      ? `#${String(t.orderId).slice(0, 8)}`
+                      : `TXN-${String(t.id || '').slice(0, 6).toUpperCase()}`,
+                    customer: desc || (isDebit ? 'Wallet Payout' : 'Reseller Margin'),
+                    amount: isDebit ? -Math.abs(rawAmount) : Math.abs(rawAmount),
+                    status: isReversal ? 'Reversed' : isPending ? 'Pending' : 'Settled',
+                    date: new Date(t.createdAt || Date.now()).toLocaleDateString('en-IN', {
+                      day: 'numeric',
+                      month: 'short',
+                    }),
+                    image: 'https://images.unsplash.com/photo-1523275335684-37898b6baf30?w=150',
+                    reason: isReversal ? desc : undefined,
+                  };
+                });
+                setTransactions(mappedWalletTx);
+              }
+            }
+          }
+        }
+      } catch {
+        // Fallback handled below
+      }
+
+      // Refresh legacy reseller profile if a reseller session exists
+      fetchResellerProfile()
+        .then((data) => {
+          if (!isMounted || !data) return;
+          if (data.user) setResellerUser(data.user);
+          if (!walletLoaded && data.wallet) {
+            if (typeof data.wallet.balance === 'number') setBalance(data.wallet.balance);
+            if (typeof data.wallet.pendingAmount === 'number') setPendingAmount(data.wallet.pendingAmount);
+          }
+        })
+        .catch(() => {});
+
+      // Fetch real orders to populate growth & delivered metrics (and fallback transactions if wallet unavailable)
+      getOrders()
+        .then((orderList) => {
+          if (!isMounted || !Array.isArray(orderList)) return;
+          setOrders(orderList);
+          const delivered = orderList.filter((o) => o.orderStatus === 'DELIVERED');
+          setDeliveredCount(delivered.length);
+
+          if (!walletLoaded) {
+            const session = getStoredReseller();
+            const mappedTx = orderList.map((o) => {
+              const isDelivered = o.orderStatus === 'DELIVERED';
+              const isCancelled = o.orderStatus === 'CANCELLED';
+              const margin =
+                o.shippingAddress?.dropshipperMargin ||
+                Math.round((o.totalAmount || 500) * 0.15) ||
+                120;
+              const custName = o.shippingAddress?.fullName || 'Customer';
+              const dateStr = new Date(o.createdAt || Date.now()).toLocaleDateString('en-IN', {
+                day: 'numeric',
+                month: 'short',
+              });
+              return {
+                id: o.id,
+                orderId: `#${String(o.id || '').slice(0, 8)}`,
+                customer: custName,
+                amount: isCancelled ? -margin : margin,
+                status: isDelivered ? 'Settled' : isCancelled ? 'Reversed' : 'Pending',
+                date: dateStr,
+                image:
+                  o.items?.[0]?.product?.images?.[0] ||
+                  'https://images.unsplash.com/photo-1523275335684-37898b6baf30?w=150',
+                reason: isCancelled ? 'Order cancelled by customer' : undefined,
+              };
+            });
+            setTransactions(mappedTx);
+
+            if (!session?.wallet?.balance) {
+              const totalSettled = mappedTx
+                .filter((t) => t.status === 'Settled')
+                .reduce((sum, t) => sum + t.amount, 0);
+              if (totalSettled > 0) setBalance(totalSettled);
+            }
+            if (!session?.wallet?.pendingAmount) {
+              const totalPending = mappedTx
+                .filter((t) => t.status === 'Pending')
+                .reduce((sum, t) => sum + t.amount, 0);
+              if (totalPending > 0) setPendingAmount(totalPending);
+            }
+          }
+        })
+        .catch(() => {});
     }
 
-    // 2. Fetch fresh from backend
-    fetchResellerProfile().then(data => {
-      if (data?.wallet) {
-        if (typeof data.wallet.balance === 'number') setBalance(data.wallet.balance);
-        if (typeof data.wallet.pendingAmount === 'number') setPendingAmount(data.wallet.pendingAmount);
-      }
-    });
-
-    // 3. Fetch real orders to populate transactions & metrics
-    getOrders().then(orderList => {
-      if (Array.isArray(orderList)) {
-        setOrders(orderList);
-        const delivered = orderList.filter(o => o.orderStatus === 'DELIVERED');
-        setDeliveredCount(delivered.length);
-
-        const mappedTx = orderList.map((o) => {
-          const isDelivered = o.orderStatus === 'DELIVERED';
-          const isCancelled = o.orderStatus === 'CANCELLED';
-          const margin = o.shippingAddress?.dropshipperMargin 
-            || Math.round((o.totalAmount || 500) * 0.15) 
-            || 120;
-          const custName = o.shippingAddress?.fullName || 'Customer';
-          const dateStr = new Date(o.createdAt || Date.now()).toLocaleDateString('en-IN', {
-            day: 'numeric',
-            month: 'short'
-          });
-          return {
-            id: o.id,
-            orderId: `#${o.id.slice(0, 8)}`,
-            customer: custName,
-            amount: isCancelled ? -margin : margin,
-            status: isDelivered ? 'Settled' : isCancelled ? 'Reversed' : 'Pending',
-            date: dateStr,
-            image: o.items?.[0]?.product?.images?.[0] || 'https://images.unsplash.com/photo-1523275335684-37898b6baf30?w=150',
-            reason: isCancelled ? 'Order cancelled by customer' : undefined
-          };
-        });
-        setTransactions(mappedTx);
-
-        // If balance not loaded from server, compute from orders
-        if (!session?.wallet?.balance) {
-          const totalSettled = mappedTx.filter(t => t.status === 'Settled').reduce((sum, t) => sum + t.amount, 0);
-          if (totalSettled > 0) setBalance(totalSettled);
-        }
-        if (!session?.wallet?.pendingAmount) {
-          const totalPending = mappedTx.filter(t => t.status === 'Pending').reduce((sum, t) => sum + t.amount, 0);
-          if (totalPending > 0) setPendingAmount(totalPending);
-        }
-      }
-    }).catch(() => {});
-  }, []);
+    loadWalletAndOrders();
+    return () => {
+      isMounted = false;
+    };
+  }, [firebaseUser?.uid, reduxUser?.id, reduxUser?.uid]);
 
   // 3. Dynamic Filter Logic
   const filteredTransactions = transactions.filter((tx) => {
@@ -133,7 +242,10 @@ export default function ResellerWallet() {
         <div className="w-full px-4 sm:px-6 md:px-10 lg:px-16 py-4 flex justify-between items-center">
           <div className="flex items-center gap-3 sm:gap-4">
             <button
+              type="button"
               onClick={() => navigate(-1)}
+              aria-label="Go back"
+              title="Go back"
               className="text-[#FF3F6C] cursor-pointer active:scale-95 duration-150 p-1.5 hover:bg-rose-50 rounded-full"
             >
               <svg className="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}>
@@ -146,13 +258,14 @@ export default function ResellerWallet() {
           </div>
 
           <div className="flex items-center gap-3">
-            {resellerUser ? (
-              <span className="hidden sm:inline-flex items-center gap-1.5 px-3 py-1 bg-rose-50 text-[#b7004d] rounded-full text-xs font-bold border border-rose-100">
-                <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
-                {resellerUser.fullName || resellerUser.phone}
+            {isLoggedIn ? (
+              <span className="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1 bg-rose-50 text-[#b7004d] rounded-full text-xs font-bold border border-rose-100 max-w-[140px] sm:max-w-xs">
+                <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse shrink-0"></span>
+                <span className="truncate">{accountLabel}</span>
               </span>
             ) : (
-              <button 
+              <button
+                type="button"
                 onClick={() => navigate('/login-signup')}
                 className="text-xs font-bold text-[#b7004d] hover:underline cursor-pointer"
               >
@@ -167,7 +280,7 @@ export default function ResellerWallet() {
               Withdraw
             </button>
             <span
-              onClick={() => alert("Earnings are automatically transferred on the payout date.")}
+              onClick={() => alert("Earnings are settled within T+7 Business Days to your verified bank/UPI.")}
               className="material-symbols-outlined text-[#191C1E]/60 dark:text-white/60 cursor-pointer transition-colors hover:bg-[#F2F4F6] p-2 rounded-full"
             >
               help
@@ -393,7 +506,7 @@ export default function ResellerWallet() {
             </div>
             <div>
               <h4 className="font-bold text-sm sm:text-base text-[#191c1e]">Settlement Bank Account</h4>
-              <p className="text-xs text-slate-500">Auto-credited every Wednesday to verified bank/UPI</p>
+              <p className="text-xs text-slate-500">Auto-credited within T+7 Business Days to verified bank/UPI</p>
             </div>
           </div>
           <button

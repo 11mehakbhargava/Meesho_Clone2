@@ -47,6 +47,8 @@ const DropshipperSupportDesk = lazy(() => import('./pages/dropshipper/Dropshippe
 const DropshipperOrdersPush = lazy(() => import('./pages/dropshipper/DropshipperOrdersPush'));
 const DropshipperIntegrations = lazy(() => import('./pages/dropshipper/DropshipperIntegrations'));
 const DropshipperWholesaleCatalog = lazy(() => import('./pages/dropshipper/DropshipperWholesaleCatalog'));
+const DropshipperMyShop = lazy(() => import('./pages/dropshipper/DropshipperMyShop'));
+const PublicDropshipperShop = lazy(() => import('./pages/shop/PublicDropshipperShop'));
 const DropshipperLandingPage = lazy(() => import('./pages/dropshipper/DropshipperLandingPage'));
 const SearchCategoriesExplorer = lazy(() => import('./pages/customer & Reseller/search_categories_explorer'));
 const SearchResults = lazy(() => import('./pages/customer & Reseller/search_results'));
@@ -87,6 +89,7 @@ const screenCatalog = [
   // 1. Dropshipper Portal Screens
   { path: '/dropshipper', name: 'Dropshipper Landing Page', icon: '🌐', group: 'Dropshipper' },
   { path: '/dropshipper-dashboard', name: 'Dropshipper Dashboard', icon: '📊', group: 'Dropshipper' },
+  { path: '/dropshipper-shop', name: 'My Shop & Plans', icon: '🏪', group: 'Dropshipper' },
   { path: '/dropshipper-wholesale-catalog', name: 'Wholesale Sourcing Hub', icon: '📦', group: 'Dropshipper' },
   { path: '/dropshipper-orders-push', name: 'Push Customer Orders', icon: '📤', group: 'Dropshipper' },
   { path: '/dropshipper-margin-config', name: 'Margin & Price Rules', icon: '🏷️', group: 'Dropshipper' },
@@ -870,6 +873,15 @@ function AppRoutes() {
             </ProtectedRoute>
           } 
         />
+        <Route 
+          path="/dropshipper-shop" 
+          element={
+            <ProtectedRoute role="dropshipper">
+              <DropshipperMyShop />
+            </ProtectedRoute>
+          } 
+        />
+        <Route path="/shop/:slug" element={<PublicDropshipperShop />} />
         <Route 
           path="/dropshipper-profile" 
           element={

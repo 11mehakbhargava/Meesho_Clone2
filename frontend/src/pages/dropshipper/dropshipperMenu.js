@@ -13,7 +13,8 @@ import {
   LifeBuoy, 
   SlidersHorizontal,
   Send,
-  Cable
+  Cable,
+  Store
 } from 'lucide-react';
 
 /**
@@ -27,6 +28,15 @@ export const DROPSHIPPER_MENU = [
     icon: LayoutDashboard, 
     path: '/dropshipper-dashboard',
     requiresKyc: false
+  },
+  {
+    id: 'my-shop',
+    label: 'My Shop & Plans',
+    icon: Store,
+    path: '/dropshipper-shop',
+    requiresKyc: false,
+    badge: 'NEW',
+    badgeClass: 'bg-pink-600 text-white'
   },
   { 
     id: 'profile', 
@@ -114,7 +124,7 @@ export const DROPSHIPPER_MENU = [
     children: [
       { 
         id: 'wallet-passbook', 
-        label: 'Reseller & Margin Wallet',
+        label: 'Dropshipper & Margin Wallet',
         icon: Wallet, 
         path: '/dropshipper-settlements',
         requiresKyc: true

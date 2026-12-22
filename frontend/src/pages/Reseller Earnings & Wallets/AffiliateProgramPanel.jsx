@@ -1,14 +1,32 @@
 import { useState, useEffect } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import NavDrawer from '../../components/NavDrawer';
 import AppBottomNav from '../../components/AppBottomNav';
 import { getStoredAffiliate, logoutAffiliate, subscribeAffiliateAuth, getAffiliateStats, fetchAffiliateStats } from '../../services/affiliateAuthService';
-import { getAffiliateApp, saveAffiliateApp } from '../../services/affiliateSessionStore';
+import { clearAffiliateApp, getAffiliateApp, saveAffiliateApp } from '../../services/affiliateSessionStore';
 import { getStoredCustomer, resolveClientAuthToken } from '../../services/customerAuthService';
 import LogoutConfirmDialog from '../../components/ui/LogoutConfirmDialog';
 import { getUnreadCount, subscribeNotifications } from '../../services/notificationService';
 import { getWalletDetails } from '../../services/ecommerceService';
 import { API_V1_BASE } from '../../config/apiConfig';
+
+const AFFILIATE_QUICK_LINKS = [
+  { label: 'Reseller Home', path: '/reseller-home', icon: 'home' },
+  { label: 'Earnings', path: '/earnings-dashboard-1', icon: 'trending_up' },
+  { label: 'Wallet', path: '/reseller-wallet', icon: 'account_balance_wallet' },
+  { label: 'Returns', path: '/reseller-returns', icon: 'assignment_return' },
+  { label: 'Payout Settings', path: '/payout-settings', icon: 'settings_suggest' },
+  { label: 'KYC Status', path: '/affiliate-kyc-status', icon: 'verified_user' },
+];
+
+function normalizeKycStatus(raw) {
+  const upper = String(raw || '').trim().toUpperCase().replace(/\s+/g, '_');
+  if (upper === 'APPROVED') return 'APPROVED';
+  if (upper === 'UNDER_REVIEW') return 'UNDER_REVIEW';
+  if (upper === 'PENDING') return 'PENDING';
+  if (upper === 'REJECTED') return 'REJECTED';
+  return 'NOT_SUBMITTED';
+}
 
 // Helper to initialize clean stats
 function getResolvedPartnerStats() {
@@ -29,24 +47,26 @@ export default function AffiliateProgramPanel() {
 
   // Affiliate Authentication State
   const [affiliateSession, setAffiliateSession] = useState(() => getStoredAffiliate());
+  const [kycStatus, setKycStatus] = useState('NOT_SUBMITTED');
+  const [kycRejectionReason, setKycRejectionReason] = useState('');
+  const [kycLoaded, setKycLoaded] = useState(false);
 
   // Real Database & Storage Wallet Sync (Synchronous initialization + live background fetch)
   const [walletStats, setWalletStats] = useState(() => getResolvedPartnerStats());
 
-  // KYC Access Guard: User must have Approved KYC to access this panel
+  // Live KYC verification against real PostgreSQL kYCApplication (type: 'affiliate')
   useEffect(() => {
     let isMounted = true;
-    const verifyAndGuard = async () => {
+    const syncLiveKycStatus = async () => {
       const customer = getStoredCustomer()?.user;
       let app = getAffiliateApp();
-      const storedUser = affiliateSession?.user;
+      const storedUser = getStoredAffiliate()?.user;
 
       // Strict ownership check: prevent other users' leftover affiliate sessions
       if (customer) {
         if (app && app.userId && app.userId !== customer.id) {
-          logoutAffiliate();
-          navigate('/affiliate-kyc', { replace: true });
-          return;
+          clearAffiliateApp();
+          app = null;
         }
         if (
           storedUser &&
@@ -56,69 +76,90 @@ export default function AffiliateProgramPanel() {
           storedUser.id !== customer.id
         ) {
           logoutAffiliate();
-          navigate('/affiliate-kyc', { replace: true });
-          return;
         }
       }
 
-      // Live verification with PostgreSQL database to prevent stale localStorage cache kickout
+      let resolvedStatus = 'NOT_SUBMITTED';
+      let resolvedReason = '';
+
       try {
-        const curId = customer?.id || customer?.uid;
-        const curPhone = customer?.phone;
-        const curEmail = customer?.email;
-        if (curId || curPhone || curEmail) {
-          const token = await resolveClientAuthToken();
-          if (token) {
-            const queryParams = [];
-            if (curId) queryParams.push(`userId=${encodeURIComponent(curId)}`);
-            if (curPhone) queryParams.push(`phone=${encodeURIComponent(curPhone)}`);
-            if (curEmail) queryParams.push(`email=${encodeURIComponent(curEmail)}`);
-            const res = await fetch(`${API_V1_BASE}/admin-kyc/affiliate-status?${queryParams.join('&')}`, {
-              headers: { Authorization: `Bearer ${token}` },
-            });
+        const token = await resolveClientAuthToken();
+        if (token) {
+          const curId = customer?.id || customer?.uid || storedUser?.id;
+          const curPhone = customer?.phone || storedUser?.phone;
+          const curEmail = customer?.email || storedUser?.email;
+          const queryParams = [];
+          if (curId) queryParams.push(`userId=${encodeURIComponent(curId)}`);
+          if (curPhone) queryParams.push(`phone=${encodeURIComponent(curPhone)}`);
+          if (curEmail) queryParams.push(`email=${encodeURIComponent(curEmail)}`);
+          const querySuffix = queryParams.length > 0 ? `?${queryParams.join('&')}` : '';
+
+          const res = await fetch(`${API_V1_BASE}/admin-kyc/affiliate-status${querySuffix}`, {
+            headers: { Authorization: `Bearer ${token}` },
+          });
           if (res.ok) {
             const data = await res.json();
-            if (isMounted && data?.application) {
-              const dbApp = data.application;
-              const isDbApproved = dbApp.status === 'APPROVED';
-              const isDbRejected = dbApp.status === 'REJECTED';
-              const currentStatus = isDbApproved ? 'Approved' : isDbRejected ? 'Rejected' : 'Under Review';
-              const updated = {
-                ...(dbApp.documents || {}),
-                id: dbApp.id,
-                dbId: dbApp.id,
-                applicationId: dbApp.documents?.applicationId || dbApp.id,
-                fullName: dbApp.documents?.fullName || dbApp.user?.fullName || '',
-                status: currentStatus,
-                kycStatus: isDbApproved ? 'Approved' : isDbRejected ? 'Rejected' : 'Pending',
-                rejectionReason: dbApp.adminNotes || '',
-                userId: dbApp.userId,
-              };
-              saveAffiliateApp(updated);
-              app = updated;
+            if (isMounted) {
+              if (data?.application) {
+                const dbApp = data.application;
+                resolvedStatus = normalizeKycStatus(dbApp.status);
+                resolvedReason = dbApp.adminNotes || '';
+                const isDbApproved = resolvedStatus === 'APPROVED';
+                const isDbRejected = resolvedStatus === 'REJECTED';
+                const updated = {
+                  ...(dbApp.documents || {}),
+                  id: dbApp.id,
+                  dbId: dbApp.id,
+                  applicationId: dbApp.documents?.applicationId || dbApp.id,
+                  fullName: dbApp.documents?.fullName || dbApp.user?.fullName || '',
+                  status: isDbApproved ? 'Approved' : isDbRejected ? 'Rejected' : 'Under Review',
+                  kycStatus: resolvedStatus,
+                  rejectionReason: resolvedReason,
+                  userId: dbApp.userId,
+                };
+                saveAffiliateApp(updated);
+              } else {
+                resolvedStatus = 'NOT_SUBMITTED';
+                clearAffiliateApp();
+              }
             }
+          } else {
+            const statsData = await fetchAffiliateStats().catch(() => null);
+            resolvedStatus = normalizeKycStatus(statsData?.kycStatus);
           }
-          }
+        } else {
+          resolvedStatus = app ? normalizeKycStatus(app.kycStatus || app.status) : 'NOT_SUBMITTED';
         }
       } catch (e) {
         console.warn('KYC live verification in panel error:', e);
+        const statsData = await fetchAffiliateStats().catch(() => null);
+        resolvedStatus = statsData?.kycStatus
+          ? normalizeKycStatus(statsData.kycStatus)
+          : (app ? normalizeKycStatus(app.kycStatus || app.status) : 'NOT_SUBMITTED');
       }
 
       if (!isMounted) return;
+      setKycStatus(resolvedStatus);
+      setKycRejectionReason(resolvedReason);
+      setKycLoaded(true);
 
-      const currentStatus = app?.status || app?.kycStatus || storedUser?.kycStatus;
-      if (!app && (!storedUser || storedUser?.kycStatus === 'NOT_SUBMITTED' || !storedUser?.kycStatus)) {
-        navigate('/affiliate-kyc', { replace: true });
-      } else if (currentStatus === 'Under Review' || currentStatus === 'Pending' || currentStatus === 'PENDING') {
-        navigate('/affiliate-kyc-status', { replace: true });
-      } else if (currentStatus === 'Rejected' || currentStatus === 'REJECTED') {
-        navigate('/affiliate-kyc-status', { replace: true });
-      }
+      // Sync normalized status into stored affiliate user so local cache never holds stale 'APPROVED'
+      try {
+        const rawUser = localStorage.getItem('mshoppy_affiliate_user');
+        if (rawUser) {
+          const parsed = JSON.parse(rawUser);
+          if (parsed.kycStatus !== resolvedStatus) {
+            const synced = { ...parsed, kycStatus: resolvedStatus };
+            localStorage.setItem('mshoppy_affiliate_user', JSON.stringify(synced));
+            setAffiliateSession((prev) => (prev ? { ...prev, user: synced } : prev));
+          }
+        }
+      } catch { /* ignore */ }
     };
 
-    verifyAndGuard();
+    syncLiveKycStatus();
     return () => { isMounted = false; };
-  }, [affiliateSession, navigate]);
+  }, []);
 
   const [unreadNotifs, setUnreadNotifs] = useState(() => getUnreadCount());
 
@@ -248,17 +289,24 @@ export default function AffiliateProgramPanel() {
     `AFF-${partnerName.replace(/[^a-zA-Z]/g, '').slice(0, 5).toUpperCase() || 'PARTNER'}100`
   );
 
+  const resolvedUserId = currentAffiliate?.id || affiliateApp?.userId || customer?.id || '';
+  const resolvedUserEmail = currentAffiliate?.email || affiliateApp?.email || customer?.email || '';
+  const resolvedUserPhone = currentAffiliate?.phone || affiliateApp?.phone || customer?.phone || '';
+  const currentAffiliateFullName = currentAffiliate?.fullName || '';
+
   // Sync real partner identity to affiliate session so all reseller pages use real name
   useEffect(() => {
-    if (partnerName && (!currentAffiliate?.fullName || currentAffiliate?.fullName === 'SOVEREIGN' || currentAffiliate?.fullName === 'Sovereign Partner')) {
+    if (!kycLoaded) return;
+    if (partnerName && (!currentAffiliateFullName || currentAffiliateFullName === 'SOVEREIGN' || currentAffiliateFullName === 'Sovereign Partner')) {
+      const storedBase = getStoredAffiliate()?.user || {};
       const updatedUser = {
-        ...(currentAffiliate || {}),
-        id: currentAffiliate?.id || affiliateApp?.userId || customer?.id || `affiliate_${Date.now()}`,
+        ...storedBase,
+        id: resolvedUserId || `affiliate_${Date.now()}`,
         fullName: partnerName,
-        email: currentAffiliate?.email || affiliateApp?.email || customer?.email || '',
-        phone: currentAffiliate?.phone || affiliateApp?.phone || customer?.phone || '',
+        email: resolvedUserEmail,
+        phone: resolvedUserPhone,
         referralCode: referralCode,
-        kycStatus: affiliateApp?.status || currentAffiliate?.kycStatus || 'Approved',
+        kycStatus: kycStatus,
         role: 'AFFILIATE',
       };
       localStorage.setItem('mshoppy_affiliate_user', JSON.stringify(updatedUser));
@@ -269,7 +317,7 @@ export default function AffiliateProgramPanel() {
         }));
       });
     }
-  }, [partnerName, referralCode]);
+  }, [partnerName, referralCode, kycLoaded, kycStatus, currentAffiliateFullName, resolvedUserId, resolvedUserEmail, resolvedUserPhone]);
 
   const handleCopyCode = () => {
     navigator.clipboard.writeText(referralCode);
@@ -311,8 +359,14 @@ export default function AffiliateProgramPanel() {
               <span className="text-base sm:text-lg font-black tracking-[0.05em] uppercase text-[#f6b630] font-['Plus_Jakarta_Sans'] block leading-none">
                 {partnerName}
               </span>
-              <span className="text-[10px] text-gray-400 font-bold uppercase tracking-wider">
-                {currentAffiliate?.kycStatus === 'Approved' || affiliateApp?.status === 'Approved' ? 'Verified Partner' : (currentAffiliate?.kycStatus || affiliateApp?.status || 'Verified Partner')}
+              <span className={`text-[10px] font-bold uppercase tracking-wider ${
+                kycStatus === 'APPROVED'
+                  ? 'text-emerald-400'
+                  : kycStatus === 'REJECTED'
+                  ? 'text-rose-400'
+                  : 'text-amber-400'
+              }`}>
+                {!kycLoaded ? 'Checking KYC...' : kycStatus === 'APPROVED' ? 'Verified Partner' : `KYC: ${kycStatus}`}
               </span>
             </div>
           </div>
@@ -340,6 +394,87 @@ export default function AffiliateProgramPanel() {
       </header>
 
       <main className="pt-20 sm:pt-24 pb-16 px-3.5 sm:px-6 max-w-5xl mx-auto space-y-6 sm:space-y-8 min-w-0 w-full max-w-full overflow-hidden">
+        {/* Compact Quick Navigation Chips */}
+        <nav aria-label="Affiliate quick navigation" className="flex items-center gap-2 overflow-x-auto pb-1 no-scrollbar">
+          {AFFILIATE_QUICK_LINKS.map((item) => (
+            <Link
+              key={item.path}
+              to={item.path}
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-[#1c1724]/90 border border-white/10 hover:border-[#f6b630]/50 hover:bg-[#251f33] text-xs font-bold text-slate-200 hover:text-[#f6b630] whitespace-nowrap shrink-0 transition-all"
+            >
+              <span className="material-symbols-outlined text-sm text-[#f6b630]">{item.icon}</span>
+              <span>{item.label}</span>
+            </Link>
+          ))}
+        </nav>
+
+        {/* Real Database KYC Status Banner (shown whenever KYC is not APPROVED) */}
+        {kycLoaded && kycStatus !== 'APPROVED' && (
+          <section
+            className={`rounded-2xl border p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 ${
+              kycStatus === 'REJECTED'
+                ? 'bg-rose-950/30 border-rose-500/30'
+                : 'bg-[#1c1724] border-amber-500/30'
+            }`}
+          >
+            <div className="space-y-1">
+              <div className="flex items-center gap-2 flex-wrap">
+                <span className="text-xs font-bold uppercase tracking-wider text-slate-400">
+                  Affiliate KYC Status
+                </span>
+                <span
+                  className={`px-2.5 py-0.5 rounded-full text-[11px] font-black tracking-wider uppercase border ${
+                    kycStatus === 'REJECTED'
+                      ? 'bg-rose-500/20 text-rose-300 border-rose-500/40'
+                      : kycStatus === 'PENDING' || kycStatus === 'UNDER_REVIEW'
+                      ? 'bg-amber-500/20 text-amber-300 border-amber-500/40'
+                      : 'bg-slate-700/60 text-slate-200 border-slate-500/40'
+                  }`}
+                >
+                  {kycStatus}
+                </span>
+              </div>
+              <p className="text-xs sm:text-sm text-slate-300">
+                {kycStatus === 'NOT_SUBMITTED'
+                  ? 'You have not submitted your Affiliate KYC yet. Complete your KYC verification to activate commission payouts.'
+                  : kycStatus === 'REJECTED'
+                  ? (kycRejectionReason || 'Your KYC submission requires updates before payouts can be activated.')
+                  : 'Your Affiliate KYC application is currently under compliance verification.'}
+              </p>
+            </div>
+            <div className="flex items-center gap-2.5 shrink-0">
+              {kycStatus === 'NOT_SUBMITTED' ? (
+                <button
+                  type="button"
+                  onClick={() => navigate('/affiliate-kyc')}
+                  className="px-5 py-2.5 rounded-xl bg-gradient-to-r from-[#f6b630] to-[#d49906] text-black font-extrabold text-xs sm:text-sm shadow-md hover:brightness-105 active:scale-95 transition-all cursor-pointer"
+                >
+                  Complete KYC
+                </button>
+              ) : (
+                <>
+                  <button
+                    type="button"
+                    onClick={() => navigate('/affiliate-kyc-status')}
+                    className="px-4 py-2.5 rounded-xl bg-white/10 hover:bg-white/15 text-white font-bold text-xs border border-white/15 transition-all cursor-pointer"
+                  >
+                    View KYC Status
+                  </button>
+                  {kycStatus === 'REJECTED' && (
+                    <button
+                      type="button"
+                      onClick={() => navigate('/affiliate-kyc?edit=true')}
+                      className="px-4 py-2.5 rounded-xl bg-[#b7004d] hover:bg-[#d10058] text-white font-extrabold text-xs transition-all cursor-pointer"
+                    >
+                      Complete KYC
+                    </button>
+                  )}
+                </>
+              )}
+            </div>
+          </section>
+        )}
+
         {/* Hero: Affiliate Title & Referral Code */}
         <section className="space-y-6">
           <div className="space-y-1">

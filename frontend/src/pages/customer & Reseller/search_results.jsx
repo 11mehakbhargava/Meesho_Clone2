@@ -237,6 +237,7 @@ export default function SearchResults({ onNavigate, onBack }) {
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3 flex items-center gap-3">
           <button
             onClick={() => (onBack ? onBack() : handleNav('/user-home'))}
+            aria-label="Go back"
             className="p-2 rounded-full hover:bg-slate-100 active:scale-95 text-[#191C1E] cursor-pointer"
           >
             <span className="material-symbols-outlined text-2xl">arrow_back</span>
@@ -252,6 +253,7 @@ export default function SearchResults({ onNavigate, onBack }) {
             />
             <button
               type="submit"
+              aria-label="Search"
               className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-[#FF3F6C]"
             >
               <span className="material-symbols-outlined text-lg">search</span>
@@ -260,6 +262,7 @@ export default function SearchResults({ onNavigate, onBack }) {
 
           <button
             onClick={() => handleNav('/cart')}
+            aria-label="Shopping cart"
             className="p-2 rounded-full hover:bg-slate-100 text-[#191C1E] active:scale-95 cursor-pointer relative"
           >
             <span className="material-symbols-outlined text-2xl">shopping_cart</span>
@@ -351,6 +354,12 @@ export default function SearchResults({ onNavigate, onBack }) {
             {products.map((p) => {
               const isFav = wishlist.has(p.id);
               const img = p.images?.[0] || p.image || '';
+              const price = Number(p.price);
+              const originalPrice = Number(p.originalPrice);
+              const discountPct =
+                originalPrice > price
+                  ? Math.round(((originalPrice - price) / originalPrice) * 100)
+                  : 0;
 
               return (
                 <div
@@ -375,6 +384,7 @@ export default function SearchResults({ onNavigate, onBack }) {
                       )}
                       <button
                         onClick={(e) => handleToggleWishlist(e, p.id)}
+                        aria-label="Wishlist"
                         className="absolute top-2 right-2 w-8 h-8 rounded-full bg-white/90 backdrop-blur-md flex items-center justify-center shadow-sm active:scale-90 transition-transform cursor-pointer hover:bg-white"
                       >
                         <span
@@ -392,14 +402,14 @@ export default function SearchResults({ onNavigate, onBack }) {
 
                     <div className="flex items-baseline gap-1.5 mb-2">
                       <span className="text-sm font-black text-slate-900">₹{p.price}</span>
-                      {p.originalPrice && p.originalPrice > p.price && (
+                      {originalPrice > price && (
                         <span className="text-[11px] text-slate-400 line-through">
                           ₹{p.originalPrice}
                         </span>
                       )}
-                      {p.discountPercentage > 0 && (
+                      {discountPct > 0 && (
                         <span className="text-[11px] font-bold text-[#FF3F6C]">
-                          {p.discountPercentage}% OFF
+                          {discountPct}% OFF
                         </span>
                       )}
                     </div>

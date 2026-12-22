@@ -208,7 +208,9 @@ export default function NotificationCenter() {
             <div className="w-16 h-16 rounded-full bg-slate-100 text-slate-400 mx-auto flex items-center justify-center">
               <span className="material-symbols-outlined text-3xl">notifications_off</span>
             </div>
-            <h3 className="font-bold text-base text-slate-800">No {activeTab} Notifications</h3>
+            <h3 className="font-bold text-base text-slate-800">
+              {activeTab === 'All' ? 'No notifications yet' : `No ${activeTab} Notifications`}
+            </h3>
             <p className="text-xs text-slate-500 max-w-xs mx-auto">
               {activeTab === 'Orders'
                 ? 'Your order confirmations, dispatches, and delivery alerts will appear here.'

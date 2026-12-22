@@ -40,8 +40,8 @@ export default function WithdrawEarnings() {
                   ? new Date(t.createdAt).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })
                   : 'Recent',
                 status: t.status || 'COMPLETED',
-                statusLabel: t.status === 'PENDING' ? 'Processing (24 - 48 Hrs)' : 'Credited to Account',
-                estimatedArrival: t.status === 'PENDING' ? '24 to 48 Hours' : 'Completed',
+                statusLabel: t.status === 'PENDING' ? 'Processing (T+7 Business Days)' : 'Credited to Account',
+                estimatedArrival: t.status === 'PENDING' ? 'T+7 Business Days' : 'Completed',
                 progress: t.status === 'PENDING' ? 50 : 100
               }));
             setWithdrawals(debits);
@@ -174,8 +174,8 @@ export default function WithdrawEarnings() {
           accountLabel: chosenBankName,
           date: new Date().toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' }),
           status: 'PENDING',
-          statusLabel: 'Processing (24 - 48 Hrs)',
-          estimatedArrival: '24 to 48 Hours',
+          statusLabel: 'Processing (T+7 Business Days)',
+          estimatedArrival: 'T+7 Business Days',
           progress: 50
         },
         ...prev
@@ -225,10 +225,10 @@ export default function WithdrawEarnings() {
           </div>
           <button 
             type="button"
-            onClick={() => alert("Payouts are securely processed to verified accounts within 24 to 48 hours via RBI NEFT/IMPS clearing.")}
+            onClick={() => alert("Payouts are securely processed to verified accounts within T+7 Business Days via RBI NEFT/IMPS clearing.")}
             className="p-1.5 rounded-full hover:bg-gray-100 text-[#1c1b1b] cursor-pointer"
             aria-label="Help"
-            title="Estimated Arrival: 24 to 48 Hours"
+            title="Estimated Arrival: T+7 Business Days"
           >
             <span className="material-symbols-outlined text-2xl">help_outline</span>
           </button>
@@ -276,7 +276,7 @@ export default function WithdrawEarnings() {
               <div className="self-start sm:self-auto">
                 <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-amber-100 text-amber-900 border border-amber-300">
                   <span className="w-2 h-2 rounded-full bg-amber-500 animate-pulse"></span>
-                  <span>Processing (24 - 48 Hrs)</span>
+                  <span>Processing (T+7 Business Days)</span>
                 </span>
               </div>
             </div>
@@ -292,7 +292,7 @@ export default function WithdrawEarnings() {
               <div className="text-right">
                 <span className="text-[11px] uppercase tracking-wider text-gray-500 font-semibold block">Estimated Arrival</span>
                 <span className="text-xs font-bold text-amber-800 bg-amber-100/70 px-2 py-0.5 rounded-lg inline-block">
-                  24 to 48 Hours
+                  T+7 Business Days
                 </span>
               </div>
             </div>
@@ -304,7 +304,7 @@ export default function WithdrawEarnings() {
                   <span className="material-symbols-outlined text-xs">check</span> Request Placed
                 </span>
                 <span className="text-amber-800 font-extrabold flex items-center gap-0.5">
-                  <span className="material-symbols-outlined text-xs">sync</span> Bank Clearing (24-48h)
+                  <span className="material-symbols-outlined text-xs">sync</span> Bank Clearing (T+7 Business Days)
                 </span>
                 <span className="text-gray-400">Direct Credit</span>
               </div>
@@ -353,7 +353,7 @@ export default function WithdrawEarnings() {
                     {linkedBank ? linkedBank.bankName : 'No Bank Linked Yet'}
                   </p>
                   <p className="text-xs sm:text-sm text-slate-500">
-                    {linkedBank ? `Ending in ${linkedBank.accountNumber}` : 'Click + Add New to set up bank payouts'}
+                    {linkedBank ? `Ending in ${linkedBank.accountNumber}` : 'Click Manage in Settings to set up bank payouts'}
                   </p>
 
                 </div>
@@ -382,7 +382,7 @@ export default function WithdrawEarnings() {
 
                   <p className="font-bold text-sm sm:text-base text-[#1c1b1b] dark:text-white">UPI ID</p>
                   <p className="text-xs sm:text-sm text-slate-500">
-                    {linkedUpi ? linkedUpi : 'Click + Add New to link UPI ID'}
+                    {linkedUpi ? linkedUpi : 'Click Manage in Settings to link UPI ID'}
                   </p>
 
                 </div>
@@ -442,19 +442,19 @@ export default function WithdrawEarnings() {
           </div>
         </section>
 
-        {/* 5. Transaction Summary (Card with 24-48 Hours Arrival) */}
+        {/* 5. Transaction Summary (Card with T+7 Business Days Arrival) */}
         <section className="p-5 sm:p-6 rounded-3xl bg-white dark:bg-slate-800/80 border border-slate-100 dark:border-slate-700 shadow-sm space-y-3">
           <div className="flex justify-between items-center text-sm">
             <span className="text-slate-500">Processing Fee</span>
             <span className="text-emerald-700 font-bold">₹0.00 (Zero Fee)</span>
           </div>
 
-          {/* ESTIMATED ARRIVAL: 24 to 48 Hours */}
+          {/* ESTIMATED ARRIVAL: T+7 Business Days */}
           <div className="flex justify-between items-center text-sm">
             <span className="text-slate-500">Estimated Arrival Time</span>
             <span className="text-emerald-700 dark:text-emerald-400 font-bold flex items-center gap-1.5 bg-emerald-50 dark:bg-emerald-950/40 px-2.5 py-0.5 rounded-full text-xs">
               <span className="material-symbols-outlined text-sm">schedule</span>
-              24 to 48 Hours
+              T+7 Business Days
             </span>
           </div>
 
@@ -477,7 +477,7 @@ export default function WithdrawEarnings() {
             <span className="material-symbols-outlined text-xl">trending_flat</span>
           </button>
           <p className="text-center text-[11px] text-slate-500 font-medium">
-            Payouts are processed in bank batches and cleared between <strong>24 to 48 hours</strong>.
+            Payouts are processed in bank batches and cleared within <strong>T+7 Business Days</strong>.
           </p>
         </div>
 
@@ -512,7 +512,7 @@ export default function WithdrawEarnings() {
                     {['PENDING', 'PROCESSING'].includes(w.status) && (
                       <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-amber-50 text-amber-800 border border-amber-200">
                         <span className="w-1.5 h-1.5 rounded-full bg-amber-500 animate-ping"></span>
-                        <span>Processing (24 - 48 Hrs)</span>
+                        <span>Processing (T+7 Business Days)</span>
                       </span>
                     )}
 
@@ -544,7 +544,7 @@ export default function WithdrawEarnings() {
                   </span>
                   <p className="text-[11px] text-gray-500">
                     {['PENDING', 'PROCESSING'].includes(w.status) ? (
-                      <span className="text-amber-700 font-semibold">ETA: 24 to 48 Hrs</span>
+                      <span className="text-amber-700 font-semibold">ETA: T+7 Business Days</span>
                     ) : (
                       <span className="text-emerald-600 font-medium">Settled via {w.method === 'bank' ? 'NEFT/IMPS' : 'UPI'}</span>
                     )}

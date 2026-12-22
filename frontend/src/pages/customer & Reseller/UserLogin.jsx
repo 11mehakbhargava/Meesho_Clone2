@@ -295,6 +295,7 @@ export default function UserLogin() {
         <Input
           id="user-register-email"
           type="email"
+          autoComplete="email"
           placeholder="name@example.com"
           value={registerEmail}
           onChange={(e) => setRegisterEmail(e.target.value)}
@@ -308,6 +309,7 @@ export default function UserLogin() {
           <Input
             id="user-register-password"
             type={showRegisterPassword ? "text" : "password"}
+            autoComplete="new-password"
             placeholder="Minimum 6 characters"
             value={registerPassword}
             onChange={(e) => setRegisterPassword(e.target.value)}
@@ -370,6 +372,7 @@ export default function UserLogin() {
         <Input
           id="user-login-email"
           type="email"
+          autoComplete="email"
           placeholder="name@example.com"
           value={loginEmail}
           onChange={(e) => setLoginEmail(e.target.value)}
@@ -392,6 +395,7 @@ export default function UserLogin() {
           <Input
             id="user-login-password"
             type={showLoginPassword ? "text" : "password"}
+            autoComplete="current-password"
             placeholder="••••••••"
             value={loginPassword}
             onChange={(e) => setLoginPassword(e.target.value)}

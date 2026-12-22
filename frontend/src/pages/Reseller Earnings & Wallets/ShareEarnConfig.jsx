@@ -1,10 +1,13 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import NavDrawer from '../../components/NavDrawer';
 import AppBottomNav from '../../components/AppBottomNav';
 import { getProducts, getProductById } from '../../services/ecommerceService';
 import { getAffiliateApp } from '../../services/affiliateSessionStore';
 import { buildAffiliateProductUrl } from '../../utils/affiliateLinkHelper';
+
+const DEFAULT_FALLBACK_IMAGE = 'https://images.unsplash.com/photo-1610030469983-98e550d6193c?w=600&auto=format&fit=crop&q=80';
+const computeDefaultMargin = (basePrice) => Math.max(10, Math.round((Number(basePrice) || 500) * 0.25));
 
 export default function ShareEarnConfig() {
   const navigate = useNavigate();
@@ -15,42 +18,56 @@ export default function ShareEarnConfig() {
     id: null,
     title: 'Banarasi Silk Saree with Gold Zari Work',
     price: 500,
-    image: 'https://images.unsplash.com/photo-1610030469983-98e550d6193c?w=600&auto=format&fit=crop&q=80'
+    image: DEFAULT_FALLBACK_IMAGE
   });
 
   const supplierPrice = activeProduct.price || 500;
-  const [profitMargin, setProfitMargin] = useState(150);
+  const [profitMargin, setProfitMargin] = useState(() => computeDefaultMargin(500));
   const [shareMode, setShareMode] = useState('with-prices'); // 'images', 'desc', 'with-prices'
   const [toastMsg, setToastMsg] = useState('');
 
+  const lastFetchedSearchRef = useRef(null);
+  const isMountedRef = useRef(true);
+
   useEffect(() => {
+    isMountedRef.current = true;
+    return () => {
+      isMountedRef.current = false;
+    };
+  }, []);
+
+  useEffect(() => {
+    if (lastFetchedSearchRef.current === location.search) return;
+    lastFetchedSearchRef.current = location.search;
+
     const queryParams = new URLSearchParams(location.search);
     const prodId = queryParams.get('id');
+
+    const applySelectedProduct = (prod) => {
+      if (!isMountedRef.current || !prod) return;
+      const basePrice = prod.price || 500;
+      setActiveProduct({
+        id: prod.id,
+        title: prod.title || 'Special Collection Item',
+        price: basePrice,
+        image: prod.images?.[0] || prod.image || DEFAULT_FALLBACK_IMAGE
+      });
+      setProfitMargin(computeDefaultMargin(basePrice));
+    };
 
     async function loadProduct() {
       try {
         if (prodId) {
           const direct = await getProductById(prodId);
           if (direct) {
-            setActiveProduct({
-              id: direct.id,
-              title: direct.title || 'Special Collection Item',
-              price: direct.price || 500,
-              image: direct.images?.[0] || direct.image || 'https://images.unsplash.com/photo-1610030469983-98e550d6193c?w=600&auto=format&fit=crop&q=80'
-            });
+            applySelectedProduct(direct);
             return;
           }
         }
         const prods = await getProducts({ all: true });
         if (prods && prods.length > 0) {
           const matched = prodId ? prods.find(p => String(p.id) === String(prodId)) : prods[0];
-          const selected = matched || prods[0];
-          setActiveProduct({
-            id: selected.id,
-            title: selected.title || 'Special Collection Item',
-            price: selected.price || 500,
-            image: selected.images?.[0] || selected.image || 'https://images.unsplash.com/photo-1610030469983-98e550d6193c?w=600&auto=format&fit=crop&q=80'
-          });
+          applySelectedProduct(matched || prods[0]);
         }
       } catch (err) {
         console.error('Failed to load product for share config:', err);

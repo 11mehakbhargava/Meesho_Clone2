@@ -242,11 +242,9 @@ export default function DropshipperMarginConfig() {
     }
 
     price = Math.round(price);
-    if (config.smartRounding) {
-      // Round to 99 or 49
-      const rem = price % 100;
-      if (rem < 49) price = price - rem + 49;
-      else price = price - rem + 99;
+    if (config.smartRounding && price >= 100) {
+      // Match catalog smart rounding: floor to tens minus 1 (e.g. 752 -> 749, 800 -> 799)
+      price = Math.floor(price / 10) * 10 - 1;
     }
     return price;
   };
@@ -447,11 +445,11 @@ export default function DropshipperMarginConfig() {
             </div>
           </div>
 
-          <div className="p-3.5 rounded-2xl bg-gradient-to-r from-purple-50 to-pink-50/40 border border-purple-200/80 flex items-center gap-3 shadow-2xs">
+          <div className="p-3.5 rounded-2xl bg-gradient-to-r from-rose-50 to-pink-50/40 border border-rose-200/80 flex items-center gap-3 shadow-2xs">
             <span className="text-xl">🥈</span>
             <div>
-              <h4 className="text-xs font-bold text-purple-950">Tier 2: Category Override</h4>
-              <p className="text-[11px] text-purple-800">Medium priority. Specific category markup rules</p>
+              <h4 className="text-xs font-bold text-rose-950">Tier 2: Category Override</h4>
+              <p className="text-[11px] text-rose-800">Medium priority. Specific category markup rules</p>
             </div>
           </div>
 
@@ -574,10 +572,10 @@ export default function DropshipperMarginConfig() {
                 <div className="space-y-1 pr-4">
                   <h4 className="text-xs font-bold text-gray-900 flex items-center gap-1.5">
                     <Sparkles className="w-3.5 h-3.5 text-[#b7004d]" />
-                    <span>Psychological Price Rounding (.99 / .49)</span>
+                    <span>Smart Price Rounding (Ends in 9)</span>
                   </h4>
                   <p className="text-[11px] text-gray-500">
-                    Auto-rounds calculated customer selling prices to end with ₹49 or ₹99 (e.g. ₹752 becomes ₹749), improving customer conversion rate by ~18%.
+                    Auto-rounds calculated customer selling prices (₹100+) down to end with 9 (e.g. ₹752 becomes ₹749, ₹800 becomes ₹799) for psychological retail pricing.
                   </p>
                 </div>
                 <input
@@ -976,8 +974,8 @@ export default function DropshipperMarginConfig() {
                 )}
                 {config.smartRounding && (
                   <div className="flex items-center justify-between text-slate-400 text-[11px]">
-                    <span className="italic text-slate-500">Psychological Rounding</span>
-                    <span className="text-emerald-400">Applied (.99)</span>
+                    <span className="italic text-slate-500">Smart Price Rounding</span>
+                    <span className="text-emerald-400">Applied (Ends in 9)</span>
                   </div>
                 )}
                 <div className="pt-2 border-t border-slate-800 flex items-center justify-between text-sm">
@@ -1028,7 +1026,7 @@ export default function DropshipperMarginConfig() {
               </div>
 
               <p className="text-xs text-gray-600 leading-relaxed">
-                Access over 10,000+ ready-to-ship wholesale SKUs in Surat, Tirupur, Jaipur, and Delhi hubs with your configured margins pre-applied.
+                Access ready-to-ship wholesale SKUs in Surat, Tirupur, Jaipur, and Delhi hubs with your configured margins pre-applied.
               </p>
 
               <Button

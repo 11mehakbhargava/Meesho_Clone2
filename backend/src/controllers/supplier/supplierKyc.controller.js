@@ -73,10 +73,7 @@ export const getSupplierKyc = async (req, res, next) => {
       }),
     ]);
 
-    const isVerified = Boolean(
-      kyc?.status === 'APPROVED' ||
-      profile?.tierLabel?.toLowerCase().includes('verified')
-    );
+    const isVerified = Boolean(kyc?.status === 'APPROVED');
     const resolvedStatus = isVerified ? 'APPROVED' : (kyc?.status || 'NOT_SUBMITTED');
 
     return res.status(200).json({

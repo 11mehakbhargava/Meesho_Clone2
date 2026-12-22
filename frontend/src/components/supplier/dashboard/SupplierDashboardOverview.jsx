@@ -17,6 +17,25 @@ import {
   LineChart,
   Box
 } from 'lucide-react';
+import { formatStoreDisplayName } from '../../../services/supplierApiService';
+
+const KYC_STATUS_LABELS = {
+  NOT_SUBMITTED: 'Not Submitted',
+  PENDING: 'Pending',
+  UNDER_REVIEW: 'Under Review',
+  APPROVED: 'Approved',
+  REJECTED: 'Rejected',
+};
+
+function formatKycStatusLabel(status) {
+  const normalized = String(status || 'NOT_SUBMITTED').toUpperCase();
+  if (KYC_STATUS_LABELS[normalized]) return KYC_STATUS_LABELS[normalized];
+  return normalized
+    .toLowerCase()
+    .split('_')
+    .map((word) => (word ? word[0].toUpperCase() + word.slice(1) : ''))
+    .join(' ');
+}
 
 export default function SupplierDashboardOverview({
   onNavigateTab,
@@ -33,7 +52,7 @@ export default function SupplierDashboardOverview({
   const safeOrders = Array.isArray(orders) ? orders : [];
 
   const supplierDisplayName =
-    (typeof profile?.storeName === 'string' && profile.storeName.trim()) ||
+    formatStoreDisplayName(profile?.storeName) ||
     (typeof profile?.fullName === 'string' && profile.fullName.trim()) ||
     (typeof profile?.name === 'string' && profile.name.trim()) ||
     'Verified Supplier';
@@ -50,6 +69,7 @@ export default function SupplierDashboardOverview({
     Boolean(profile?.tierLabel?.toLowerCase().includes('verified'));
   const isKycPending = !isKycApproved && (rawKycStatus === 'PENDING' || rawKycStatus === 'UNDER_REVIEW');
   const currentKycStatus = isKycApproved ? 'APPROVED' : (rawKycStatus || 'NOT_SUBMITTED');
+  const formattedKycStatus = formatKycStatusLabel(currentKycStatus);
 
   // Compute combined recent orders from stats or orders list
   const recentOrdersList =
@@ -86,8 +106,6 @@ export default function SupplierDashboardOverview({
             <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/10 backdrop-blur-md border border-white/20 text-xs font-semibold tracking-wide uppercase text-pink-200">
               <Sparkles className="w-3.5 h-3.5 text-pink-300" />
               <span>Unified Supplier Control Center</span>
-              <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
-              <span className="text-emerald-300 normal-case font-medium text-[11px]">SPA Live</span>
             </div>
 
             <h1 className="text-2xl sm:text-3xl font-black tracking-tight text-white">
@@ -208,10 +226,10 @@ export default function SupplierDashboardOverview({
             <div>
               <div className="flex items-center gap-2">
                 <h4 className="text-xs font-black text-slate-900 uppercase tracking-wide">
-                  {`KYC Status: ${currentKycStatus}`}
+                  KYC Status
                 </h4>
                 <span className="px-2 py-0.5 rounded-full bg-pink-100 text-[#b7004d] text-[10px] font-bold">
-                  {currentKycStatus}
+                  {formattedKycStatus}
                 </span>
               </div>
               <p className="text-xs text-slate-600 mt-0.5">

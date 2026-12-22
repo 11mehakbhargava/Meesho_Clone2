@@ -24,15 +24,26 @@ export default function LogisticsPortalLogin() {
     setError('');
     setLoading(true);
     try {
-      await signInWithEmailAndPassword(auth, email.trim(), password);
+      const cred = await signInWithEmailAndPassword(auth, email.trim(), password);
+      const idToken = await cred.user.getIdToken();
       const res = await logisticsApi.portalLogin('HUB_MANAGER');
       if (res.success && res.data?.user) {
-        dispatch(loginSuccess(res.data.user));
+        try {
+          localStorage.setItem('logisticsToken', idToken);
+        } catch {
+          // ignore storage quota errors
+        }
+        dispatch(loginSuccess({ ...res.data.user, token: idToken }));
         toast.success('Welcome to MShoppy Logistics Hub Control Tower!');
         navigate('/logistics');
       }
     } catch (err) {
       await signOut(auth).catch(() => {});
+      try {
+        localStorage.removeItem('logisticsToken');
+      } catch {
+        // ignore
+      }
       dispatch(logout());
       const msg = err.response?.data?.message || err.message || 'Login failed.';
       setError(msg);
@@ -61,6 +72,7 @@ export default function LogisticsPortalLogin() {
         <Input
           id="hub-password"
           type="password"
+          autoComplete="current-password"
           required
           value={password}
           onChange={(e) => setPassword(e.target.value)}

@@ -2456,7 +2456,7 @@ export default function UserWebDashboard1({ onNavigate }) {
                     <div className="w-10 h-10 rounded-2xl bg-emerald-50 text-emerald-600 flex items-center justify-center">
                       <CreditCard className="w-5 h-5" />
                     </div>
-                    <h4 className="font-bold text-sm text-slate-900">Weekly Thursday Payouts</h4>
+                    <h4 className="font-bold text-sm text-slate-900">T+7 Business Days Payouts</h4>
                     <p className="text-xs text-slate-500">Automated direct transfers straight into your verified bank account.</p>
                   </div>
                   <div className="bg-white p-5 rounded-3xl border border-slate-200/80 shadow-xs space-y-2">

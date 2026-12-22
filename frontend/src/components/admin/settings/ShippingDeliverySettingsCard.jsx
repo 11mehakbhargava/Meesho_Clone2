@@ -61,7 +61,7 @@ export default function ShippingDeliverySettingsCard({
             <Input
               type="number"
               min="0"
-              step="50"
+              step="1"
               value={freeShippingThreshold}
               onChange={(e) => onChange('freeShippingThreshold', Number(e.target.value))}
               className="pl-8 text-sm font-semibold rounded-xl bg-gray-50/50 border-gray-200 focus-visible:ring-indigo-500/30"
@@ -110,7 +110,7 @@ export default function ShippingDeliverySettingsCard({
             <Input
               type="number"
               min="0"
-              step="5"
+              step="1"
               value={shippingFee}
               onChange={(e) => onChange('shippingFee', Number(e.target.value))}
               className="pl-8 text-sm font-semibold rounded-xl bg-gray-50/50 border-gray-200 focus-visible:ring-indigo-500/30"

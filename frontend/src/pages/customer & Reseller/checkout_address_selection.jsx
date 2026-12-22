@@ -15,8 +15,9 @@ export default function CheckoutAddressSelection({ onNavigate, onBack }) {
   const [showAddAddressModal, setShowAddAddressModal] = useState(false);
   const [loading, setLoading] = useState(true);
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const [, setToastMessage] = useState('');
-  const [, setShowToast] = useState(false);
+  const [toastMessage, setToastMessage] = useState('');
+  const [showToast, setShowToast] = useState(false);
+  const [addressError, setAddressError] = useState('');
 
   const [newAddress, setNewAddress] = useState({
     fullName: '',
@@ -58,6 +59,7 @@ export default function CheckoutAddressSelection({ onNavigate, onBack }) {
           selected = data.find(a => a.isDefault) || data[0];
         }
         setSelectedAddressId(selected.id);
+        setAddressError('');
         localStorage.setItem('mshoppy_selected_address', JSON.stringify({
           id: selected.id,
           name: selected.fullName,
@@ -198,6 +200,7 @@ export default function CheckoutAddressSelection({ onNavigate, onBack }) {
 
       setAddresses(prev => [savedData, ...prev.filter(a => a.id !== savedData.id)]);
       setSelectedAddressId(savedData.id || 'addr_' + Date.now());
+      setAddressError('');
       localStorage.setItem('mshoppy_selected_address', JSON.stringify({
         id: savedData.id || 'addr_' + Date.now(),
         name: savedData.fullName,
@@ -233,6 +236,7 @@ export default function CheckoutAddressSelection({ onNavigate, onBack }) {
 
   const handleSelectAddress = (addr) => {
     setSelectedAddressId(addr.id);
+    setAddressError('');
     localStorage.setItem('mshoppy_selected_address', JSON.stringify({
       id: addr.id,
       name: addr.fullName,
@@ -248,13 +252,18 @@ export default function CheckoutAddressSelection({ onNavigate, onBack }) {
   const urlSize = searchParams.get('size');
   const isBuyNow = (urlMode === 'buynow') || (typeof window !== 'undefined' && localStorage.getItem('mshoppy_checkout_mode') === 'buynow');
 
+  const isProceedBlocked = addresses.length === 0 || !selectedAddressId;
+
   const handleProceedToPayment = () => {
-    if (selectedAddressId) {
-      const chosen = addresses.find(a => a.id === selectedAddressId);
-      if (chosen) handleSelectAddress(chosen);
-    } else if (addresses.length > 0) {
-      handleSelectAddress(addresses[0]);
+    if (isProceedBlocked) {
+      const msg = 'Please add and select a delivery address before proceeding to payment.';
+      setAddressError(msg);
+      triggerToast(msg);
+      return;
     }
+    setAddressError('');
+    const chosen = addresses.find(a => a.id === selectedAddressId);
+    if (chosen) handleSelectAddress(chosen);
     const query = isBuyNow
       ? `?mode=buynow${urlProductId ? `&productId=${urlProductId}` : ''}${urlSize ? `&size=${encodeURIComponent(urlSize)}` : ''}`
       : '';
@@ -263,6 +272,14 @@ export default function CheckoutAddressSelection({ onNavigate, onBack }) {
 
   return (
     <div className="bg-[#f8f9fb] text-[#191c1e] min-h-screen font-sans antialiased selection:bg-pink-100 selection:text-pink-600 pb-36">
+      {showToast && toastMessage && (
+        <div
+          role="status"
+          className="fixed bottom-6 left-1/2 -translate-x-1/2 z-[60] bg-slate-900 text-white text-xs font-bold px-4 py-2.5 rounded-full shadow-lg border border-slate-700 animate-in fade-in"
+        >
+          {toastMessage}
+        </div>
+      )}
       {/* Top Header Bar */}
       <header className="sticky top-0 z-40 bg-white/95 backdrop-blur-md border-b border-gray-100 shadow-xs">
         <div className="flex items-center justify-between px-3 sm:px-6 lg:px-8 min-h-14 sm:h-16 py-2 sm:py-0 max-w-7xl mx-auto w-full gap-2">
@@ -398,10 +415,25 @@ export default function CheckoutAddressSelection({ onNavigate, onBack }) {
           )}
 
           {/* Proceed Button */}
-          <div className="pt-4 sm:pt-6">
+          <div className="pt-4 sm:pt-6 space-y-2.5">
+            {addressError && (
+              <p
+                role="alert"
+                className="text-xs font-bold text-red-600 bg-red-50 border border-red-200 rounded-xl px-3.5 py-2.5 flex items-center gap-1.5"
+              >
+                <span className="material-symbols-outlined text-sm shrink-0">error</span>
+                <span>{addressError}</span>
+              </p>
+            )}
             <button
+              type="button"
               onClick={handleProceedToPayment}
-              className="w-full py-3.5 sm:py-4 bg-gradient-to-r from-[#FF3F6C] to-[#DF2457] text-white font-black text-sm sm:text-base rounded-2xl shadow-xl shadow-pink-500/30 active:scale-[0.98] transition-all cursor-pointer flex items-center justify-center gap-2 uppercase tracking-wider"
+              aria-disabled={isProceedBlocked}
+              className={`w-full py-3.5 sm:py-4 font-black text-sm sm:text-base rounded-2xl transition-all flex items-center justify-center gap-2 uppercase tracking-wider ${
+                isProceedBlocked
+                  ? 'bg-slate-200 text-slate-500 cursor-not-allowed shadow-none'
+                  : 'bg-gradient-to-r from-[#FF3F6C] to-[#DF2457] text-white shadow-xl shadow-pink-500/30 active:scale-[0.98] cursor-pointer'
+              }`}
             >
               <span>Continue to Payment</span>
               <span className="material-symbols-outlined text-lg">arrow_forward</span>

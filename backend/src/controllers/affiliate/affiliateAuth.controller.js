@@ -4,6 +4,7 @@ import {
   authenticateLoginToken,
   resolveLoginProfileByVerifiedToken,
 } from '../../utils/tokenVerifier.util.js';
+import { resolveAffiliateKycStatus } from '../../utils/affiliateKyc.util.js';
 
 const AFFILIATE_PROFILE_INCLUDE = {
   wallet: true,
@@ -85,8 +86,18 @@ export const registerAffiliate = async (req, res) => {
       }).catch(() => {});
     }
 
-    const latestKyc = profile.kycApplications?.[0];
-    const kycStatus = latestKyc?.status || (profile.role === 'RESELLER' ? 'APPROVED' : 'NOT_SUBMITTED');
+    const kycStatus = await resolveAffiliateKycStatus(prisma, profile, {
+      uid: profile.id,
+      email: cleanEmail || profile.email,
+      phone: profile.phone,
+    });
+
+    const stats = {
+      totalEarnings: profile.wallet?.balance ?? 0.0,
+      pendingPayout: profile.wallet?.pending ?? 0.0,
+      clicks: 0,
+      conversions: profile._count?.orders ?? 0
+    };
 
     const affiliateUser = {
       id: profile.id,
@@ -98,18 +109,23 @@ export const registerAffiliate = async (req, res) => {
       referralCode: partnerCode,
       kycStatus: kycStatus,
       tier: profile.tier || "Silver Tier",
-      stats: {
-        totalEarnings: profile.wallet?.balance ?? 0.0,
-        pendingPayout: profile.wallet?.pending ?? 0.0,
-        clicks: 0,
-        conversions: profile._count?.orders ?? 0
-      }
+      stats,
     };
+
+    const token = signOptionalServerToken({
+      uid: profile.id,
+      sub: profile.id,
+      email: profile.email || undefined,
+      role: 'AFFILIATE',
+      referralCode: partnerCode,
+    });
 
     return res.status(201).json({ 
       success: true, 
       message: 'Affiliate Partner Registered Successfully in PostgreSQL database', 
-      user: affiliateUser 
+      ...(token ? { token } : {}),
+      user: affiliateUser,
+      stats,
     });
 
   } catch (error) {
@@ -169,8 +185,11 @@ export const loginAffiliate = async (req, res) => {
 
     const cleanEmail = (profile.email || authCtx.tokenEmail || '').toLowerCase().trim();
 
-    const latestKyc = profile.kycApplications?.[0];
-    const kycStatus = latestKyc?.status || (profile.role === 'RESELLER' ? 'APPROVED' : 'NOT_SUBMITTED');
+    const kycStatus = await resolveAffiliateKycStatus(prisma, profile, {
+      uid: profile.id,
+      email: cleanEmail || profile.email,
+      phone: profile.phone,
+    });
     const partnerCode = profile.storeName || `AFF-${cleanEmail.split('@')[0].toUpperCase().slice(0, 5)}${profile.id.slice(-3)}`;
     if (!profile.storeName) {
       await prisma.profile.update({
@@ -178,6 +197,13 @@ export const loginAffiliate = async (req, res) => {
         data: { storeName: partnerCode }
       }).catch(() => {});
     }
+
+    const stats = {
+      totalEarnings: profile.wallet?.balance ?? 0.0,
+      pendingPayout: profile.wallet?.pending ?? 0.0,
+      clicks: 0,
+      conversions: profile._count?.orders ?? 0
+    };
 
     const affiliateUser = {
       id: profile.id,
@@ -189,12 +215,7 @@ export const loginAffiliate = async (req, res) => {
       referralCode: partnerCode,
       kycStatus: kycStatus,
       tier: profile.tier || "Silver Tier",
-      stats: {
-        totalEarnings: profile.wallet?.balance ?? 0.0,
-        pendingPayout: profile.wallet?.pending ?? 0.0,
-        clicks: 0,
-        conversions: profile._count?.orders ?? 0
-      }
+      stats,
     };
 
     const token = signOptionalServerToken({
@@ -209,7 +230,8 @@ export const loginAffiliate = async (req, res) => {
       success: true, 
       message: 'Affiliate Login Success from PostgreSQL database', 
       ...(token ? { token } : {}),
-      user: affiliateUser 
+      user: affiliateUser,
+      stats,
     });
 
   } catch (error) {

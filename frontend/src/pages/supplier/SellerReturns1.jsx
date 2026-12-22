@@ -76,7 +76,7 @@ export default function SellerReturns1({ onNavigate, embedded = false, onNavigat
 
       const [returnsRes, profRes] = await Promise.allSettled([
         supplierApiService.fetchSupplierReturns(),
-        supplierApiService.fetchSupplierProfile(),
+        supplierApiService.fetchSupplierProfile({ forceRefresh: isRefresh }),
       ]);
 
       if (returnsRes.status === 'fulfilled' && returnsRes.value) {
@@ -333,6 +333,8 @@ export default function SellerReturns1({ onNavigate, embedded = false, onNavigat
               type="button"
               onClick={() => loadReturnsData(true)}
               disabled={refreshing}
+              aria-label="Refresh"
+              title="Refresh"
               className="p-2.5 rounded-2xl border border-slate-200 text-slate-600 hover:bg-slate-50 transition active:scale-95 cursor-pointer disabled:opacity-50"
             >
               <RefreshCw className={`w-4 h-4 ${refreshing ? 'animate-spin' : ''}`} />
